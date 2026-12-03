@@ -1,0 +1,64 @@
+# The monthly email report: charts rendered with headless Chromium, sent over
+# SMTP to RECIPIENT_EMAILS. Runs every Friday and sends only on the first
+# Friday of the month, for the month before. Without the finances-smtp
+# Secret it logs that email is not configured and exits.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: monthly-report
+  namespace: finances-app
+spec:
+  schedule: "0 9 * * 5"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        metadata:
+          labels: { app: reports }
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: report
+              image: localhost:32000/finances-reports:latest
+              imagePullPolicy: Always
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: ["ALL"] }
+              env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef: { name: finances-db, key: database-url }
+                - { name: HOME, value: /tmp }
+                - name: SMTP_HOST
+                  valueFrom: { secretKeyRef: { name: finances-smtp, key: smtp-host, optional: true } }
+                - name: SMTP_PORT
+                  valueFrom: { secretKeyRef: { name: finances-smtp, key: smtp-port, optional: true } }
+                - name: SMTP_USER
+                  valueFrom: { secretKeyRef: { name: finances-smtp, key: smtp-user, optional: true } }
+                - name: SMTP_PASSWORD
+                  valueFrom: { secretKeyRef: { name: finances-smtp, key: smtp-password, optional: true } }
+                - name: SENDER_EMAIL
+                  valueFrom: { secretKeyRef: { name: finances-smtp, key: sender-email, optional: true } }
+                - name: RECIPIENT_EMAILS
+                  valueFrom: { secretKeyRef: { name: finances-smtp, key: recipient-emails, optional: true } }
+              volumeMounts:
+                # Chromium's profile, shared memory and crash files.
+                - { name: tmp, mountPath: /tmp }
+              resources:
+                requests: { memory: 256Mi, cpu: 50m }
+                limits: { memory: 1Gi, cpu: "1" }
+          volumes:
+            - name: tmp
+              emptyDir: { sizeLimit: 512Mi }

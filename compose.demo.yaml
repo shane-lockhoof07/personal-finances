@@ -1,0 +1,47 @@
+# A demo on generated data: a two-person household, two years of history.
+# Nothing to configure; the data resets when the API restarts and nightly.
+#
+#   docker compose -f compose.demo.yaml up --build
+#   open http://localhost:8080/finances/   (the sign-in page lists the accounts)
+name: personal-finances-demo
+
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    environment:
+      POSTGRES_PASSWORD: demo-superuser
+      APP_DB_PASSWORD: demo-app
+    tmpfs: [/var/lib/postgresql/data]
+    volumes:
+      - ./deploy/k8s/base/10-app-role.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "finances", "-d", "finances"]
+      interval: 5s
+      retries: 20
+
+  api:
+    build:
+      context: ./api
+      target: api
+    read_only: true
+    tmpfs: [/tmp, /data]
+    environment:
+      DATABASE_URL: postgresql://finances:demo-app@postgres:5432/finances
+      DEMO: "true"
+      DEMO_PASSWORD: try-the-demo
+      COOKIE_SECURE: "false"
+      COOKIE_PATH: /finances/
+      FORWARDED_HOPS: "1"
+      IMPORTS_DIR: /data/imports
+      BACKUP_DIR: /data/backups
+      HOME: /tmp
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  web:
+    build: ./web
+    read_only: true
+    tmpfs: [/tmp]
+    ports:
+      - "8080:8080"
+    depends_on: [api]

@@ -1,0 +1,79 @@
+# The whole app on one machine: Postgres, the API and the web front end.
+#
+#   cp .env.example .env       # two database passwords and FIN_MASTER_KEYS
+#   docker compose up --build
+#   docker compose exec api python cli.py create-user --username you --role admin
+#   open http://localhost:8080/finances/
+#
+# For a demo on generated data with nothing to set up, use compose.demo.yaml.
+name: personal-finances
+
+services:
+  postgres:
+    image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/k8s/base/10-app-role.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "finances", "-d", "finances"]
+      interval: 5s
+      retries: 20
+
+  api:
+    build:
+      context: ./api
+      target: api
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      DATABASE_URL: postgresql://finances:${APP_DB_PASSWORD}@postgres:5432/finances
+      FIN_MASTER_KEYS: ${FIN_MASTER_KEYS:-}
+      # Plain http on localhost: the cookie cannot be Secure.
+      COOKIE_SECURE: "false"
+      COOKIE_PATH: /finances/
+      # One proxy in front (the web nginx).
+      FORWARDED_HOPS: "1"
+      TIMEZONE: ${TIMEZONE:-UTC}
+      IMPORTS_DIR: /data/imports
+      BACKUP_DIR: /data/backups
+      HOME: /tmp
+    volumes:
+      - files:/data
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  web:
+    build: ./web
+    read_only: true
+    tmpfs: [/tmp]
+    ports:
+      - "8080:8080"
+    depends_on: [api]
+
+  # The monthly email report, on demand:
+  #   docker compose run --rm reports python report_job.py --force
+  reports:
+    build:
+      context: ./api
+      target: reports
+    profiles: [reports]
+    read_only: true
+    tmpfs: [/tmp]
+    environment:
+      DATABASE_URL: postgresql://finances:${APP_DB_PASSWORD}@postgres:5432/finances
+      HOME: /tmp
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SENDER_EMAIL: ${SENDER_EMAIL:-}
+      RECIPIENT_EMAILS: ${RECIPIENT_EMAILS:-}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  files:

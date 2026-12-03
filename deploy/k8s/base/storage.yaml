@@ -1,0 +1,14 @@
+# Uploaded statements (imports/) and the app's scheduled backups (backups/).
+# Small, but worth putting on mirrored disks: an overlay usually binds this
+# to a fixed path. The database itself is the postgres StatefulSet's volume.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: finances-files
+  namespace: finances-app
+  labels: { app.kubernetes.io/component: storage }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi

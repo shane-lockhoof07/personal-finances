@@ -1,0 +1,120 @@
+# Architecture
+
+```
+browser ── ingress ── web (nginx, /finances/) ── api (FastAPI, :8000) ── postgres (17)
+                                                    │
+                                                    ├── AI provider (HTTPS, optional)
+                                                    └── /data/imports, /data/backups
+reports CronJob (Chromium) ── postgres; SMTP
+```
+
+One origin: the web container serves the app at `/finances/` and proxies
+`/finances/_api/` to the API with the prefix stripped, so routes are at the
+API's root (`/budget`, `/transactions`, `/auth/login`). The session cookie
+never leaves the app's path.
+
+## Components
+
+| Component | What it does |
+|---|---|
+| `api` | Every read and write, sign-in and roles, statement parsing, category suggestions, backups and restore, and a scheduler (backups, the overnight AI pass, session pruning). One replica: the scheduler and the login limits assume they are alone. |
+| `web` | The Vue app, built at image build time and served by nginx as uid 101 on a read-only root, with a strict CSP (no third-party scripts or fonts). |
+| `postgres` | The app's own Postgres 17. The API connects as the `finances` role, which owns its database; the superuser password is used only by `initdb`. |
+| `reports` | A CronJob: every Friday it checks whether it is the first Friday of the month and, if so, renders the previous month's charts with headless Chromium and emails the report. The image carries its chart library, so rendering needs no network; the pod may reach only Postgres and SMTP. |
+
+## Data
+
+The schema is versioned (`api/migrations/`), applied at API start under an
+advisory lock, each migration in its own transaction.
+
+- **0001** is the schema script from before versioning. It is idempotent and
+  upgrades a database from any earlier version of the app, which is what lets
+  an old backup be restored and brought forward.
+- **0002** adds sign-in: users get roles, an active flag and argon2id
+  passwords; sessions and the audit log appear. Old bcrypt hashes are
+  emptied: each person sets a new password (`cli.py set-password`).
+- **0003** adds AI: providers, the per-task model policy, calls with their
+  cost, per-user limits, suggestions and labels.
+
+Money is `NUMERIC(10,2)`. Transactions are de-duplicated on
+`(card_family, date, amount, vendor, line_id)`, where `line_id` is a
+transaction's position among identical rows in the same export, so the same
+statement imported twice adds nothing, and a Venture vs Venture X relabel is
+the same row.
+
+## Sign-in and roles
+
+- Accounts are created by an admin (Settings > Users) or with
+  `python cli.py create-user`; there is no self sign-up.
+- A session is a random token in an HttpOnly, SameSite=Lax cookie (Secure
+  outside local development), scoped to `COOKIE_PATH`. The database holds
+  only its SHA-256. Sessions end after 14 idle days or 30 in total, on
+  sign-out, on a password change (other sessions), and at once when an admin
+  disables or demotes the user.
+- Every route declares one policy in its decorator: `PUBLIC`, `VIEWER`,
+  `MEMBER` or `ADMIN` (`api/security/deps.py`).
+  `tests/test_access_matrix.py` walks the route table and checks every route
+  for a signed-out visitor and each role.
+
+| Role | May |
+|---|---|
+| viewer | read everything |
+| member | also categorize, upload and scan statements, edit budgets, income, rent, transfers, the schedule, net worth, vesting, the balance sheet and presets |
+| admin | also users, AI settings, backups and restore, the backup schedule, the email report |
+
+## Statements
+
+`POST /transactions/upload` saves the file under its card's canonical name in
+`IMPORTS_DIR` (the newest upload of a card replaces the older one) and parses
+just that file. `POST /transactions/scan` parses anything new or changed in
+the folder (files are tracked by content hash). Reading never parses. Parsers
+are configured in `api/scripts/parser_config.yaml`; the card is detected from
+the CSV's header. Rows that do not parse land in "misformatted" for a person
+to enter by hand.
+
+## Category suggestions
+
+Three sources, cheapest first (`api/ai/suggestions.py`):
+
+1. **history**: the category the same vendor (or one whose first two words
+   match) had most recently. Always on, free.
+2. **fast**: when statements arrive, a fast model suggests categories for the
+   transactions history could not place, in batches of 40.
+3. **strong**: inside the overnight window (local time, `TIMEZONE`), a
+   stronger model re-checks the fast model's suggestions.
+
+The model sees, per transaction, the vendor text, amount, date and card
+family, plus the list of categories; its answer is constrained to that list
+and anything else is dropped. Suggestions never change a transaction. When a
+person sets the category of a suggested transaction, the suggestions and the
+choice are saved as a label (`accepted` or `corrected`);
+`python cli.py export-labels` writes them as JSON lines for evaluation or
+fine-tuning.
+
+Providers are Anthropic (through its SDK) or anything OpenAI-compatible
+(Ollama, vLLM, LM Studio). Keys are sealed with AES-256-GCM under
+`FIN_MASTER_KEYS`, bound to their row, and only the last four characters are
+ever shown. Every call is recorded with its estimated cost; on-demand calls
+count against the person's monthly limit, the overnight pass against a
+household one.
+
+## Backups
+
+- The API takes scheduled dumps (Settings > Backup & Restore: daily or weekly,
+  how many to keep) into `BACKUP_DIR`, in `pg_dump`'s custom format.
+- Admins can create, download, export and delete dumps in the app.
+- **Restore** accepts only custom-format dumps. It needs an admin and their
+  current password. A safety dump is taken first, the schema is emptied, the
+  dump is restored in one transaction, and the migrations bring it forward;
+  if anything fails, the safety dump is put back. An admin who restores a
+  dump that does not know them (or knows them without a password) keeps
+  their account.
+
+## Deployment
+
+See [deploy/README.md](../deploy/README.md). In short: Kustomize base with a
+placeholder hostname; an overlay sets the host, the storage, the time zone
+and the Secrets. Every pod runs as non-root on a read-only root filesystem
+under Pod Security `restricted`. The namespace denies all traffic except
+`web -> api -> postgres`, the API's HTTPS to public addresses, and the report
+job's database and SMTP.

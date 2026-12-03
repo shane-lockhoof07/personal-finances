@@ -1,0 +1,169 @@
+# Transaction Parser Configuration
+# This file defines how to parse CSV files from different credit card issuers
+
+parsers:
+  discover:
+    # Card identification
+    identifier: "discover"  # String to match in filename (case-insensitive)
+    card_name: "Discover"
+
+    # CSV format
+    separator: ","
+
+    # Column mappings
+    date_column: "Trans. Date"
+    amount_column: "Amount"
+    vendor_column: "Description"
+
+    # Date parsing
+    date_format: "%m/%d/%Y"
+
+    # Amount handling
+    amount_type: "debit"  # Options: debit, credit, split
+
+  amex_blue:
+    identifier: "amex.*blue"  # Regex pattern
+    card_name: "amex_blue"
+    separator: ","
+    date_column: "Date"
+    amount_column: "Amount"
+    vendor_column: "Description"
+    date_format: "%m/%d/%Y"
+    amount_type: "debit"
+
+  amex_delta:
+    identifier: "amex.*delta"
+    card_name: "amex_delta"
+    separator: ","
+    date_column: "Date"
+    amount_column: "Amount"
+    vendor_column: "Description"
+    date_format: "%m/%d/%Y"
+    amount_type: "debit"
+
+  capone_venture:
+    identifier: "capone.*venture(?!.*x)"  # Match "venture" but not "venture x"
+    card_name: "capone_venture"
+    separator: ","
+    date_column: "Transaction Date"
+    debit_column: "Debit"
+    credit_column: "Credit"
+    vendor_column: "Description"
+    date_format: "%Y-%m-%d"
+    amount_type: "split"
+
+  capone_venture_x:
+    identifier: "capone.*venture.*x"
+    card_name: "capone_venture_x"
+    separator: ","
+    date_column: "Transaction Date"
+    debit_column: "Debit"
+    credit_column: "Credit"
+    vendor_column: "Description"
+    date_format: "%Y-%m-%d"
+    amount_type: "split"
+
+  citi_custom:
+    identifier: "citi.*custom"
+    card_name: "citi_custom"
+    separator: "\t\t"  # Tab-separated
+    date_column: "Date"
+    amount_column: "Amount"
+    vendor_column: "Description"
+    date_format: "%m/%d/%Y"
+    amount_type: "debit"
+    # Special handling for whitespace
+    strip_whitespace: true
+
+  citi_double:
+    identifier: "citi.*double"
+    card_name: "citi_double"
+    separator: "\t\t"
+    date_column: "Date"
+    amount_column: "Amount"
+    vendor_column: "Description"
+    date_format: "%m/%d/%Y"
+    amount_type: "debit"
+    strip_whitespace: true
+
+  wells_fargo:
+    identifier: "wellsfargo"
+    card_name: "wells_fargo"
+    separator: ","
+    date_column: "Date"
+    amount_column: "Amount"
+    vendor_column: "Description"
+    date_format: "%m/%d/%Y"
+    amount_type: "debit"
+
+  bilt:
+    identifier: "bilt"
+    card_name: "bilt"
+    separator: ","
+    date_column: "Date"
+    amount_column: "Amount"
+    vendor_column: "Description"
+    date_format: "%m/%d/%Y"
+    amount_type: "debit"
+
+  # Fallback parser - tries multiple column name variations
+  # This will be used if no other parser matches the file
+  fallback_generic:
+    identifier: ".*"  # Matches any filename
+    card_name: "generic"
+    separator: ","
+    use_fallback: true  # Special flag to enable fuzzy matching
+    amount_type: "auto"  # Try to detect
+
+    # Column alternatives in order of confidence (most to least likely)
+    date_column_alternatives:
+      - "Date"
+      - "Transaction Date"
+      - "Trans. Date"
+      - "Posted Date"
+      - "Post Date"
+      - "date"
+      - "transaction_date"
+      - "trans_date"
+
+    amount_column_alternatives:
+      - "Amount"
+      - "amount"
+      - "Transaction Amount"
+      - "Total"
+      - "Charge"
+      - "Purchase"
+
+    debit_column_alternatives:
+      - "Debit"
+      - "debit"
+      - "Charge"
+      - "Purchase Amount"
+
+    credit_column_alternatives:
+      - "Credit"
+      - "credit"
+      - "Refund"
+      - "Payment"
+
+    vendor_column_alternatives:
+      - "Description"
+      - "Merchant"
+      - "Vendor"
+      - "Payee"
+      - "Name"
+      - "description"
+      - "merchant"
+      - "vendor"
+      - "payee"
+      - "Memo"
+
+    date_format_alternatives:
+      - "%m/%d/%Y"      # 12/31/2024
+      - "%Y-%m-%d"      # 2024-12-31
+      - "%m-%d-%Y"      # 12-31-2024
+      - "%d/%m/%Y"      # 31/12/2024
+      - "%Y/%m/%d"      # 2024/12/31
+      - "%m/%d/%y"      # 12/31/24
+      - "%d-%b-%Y"      # 31-Dec-2024
+      - "%b %d, %Y"     # Dec 31, 2024
