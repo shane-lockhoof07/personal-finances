@@ -415,6 +415,14 @@ def test_vendor_prefers_the_banks_own_text():
     assert sf_sync.vendor_of({"payee": "John's"}) == "John's"
 
 
+def test_account_names_drop_replacement_marks():
+    assert sf_sync.clean_name("CHOICE PRIVILEGES\ufffd\ufffd MASTERCARD\ufffd\ufffd ...4690") == \
+        "CHOICE PRIVILEGES MASTERCARD ...4690"
+    assert sf_sync.clean_name("Blue Cash Preferred\u00ae") == "Blue Cash Preferred\u00ae"
+    assert sf_sync.clean_name("\ufffd\t ") is None
+    assert sf_sync.clean_name(None) is None
+
+
 def test_reencrypt_covers_access_urls(admin, conn, fake, monkeypatch):
     import os
 

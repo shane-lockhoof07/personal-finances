@@ -67,6 +67,16 @@ def local_date(epoch) -> date:
     return datetime.fromtimestamp(int(epoch), ZoneInfo(config.settings.timezone)).date()
 
 
+def clean_name(value) -> str | None:
+    """An account or institution name fit to show: some banks send a
+    character (often the "®") that arrives as U+FFFD replacement marks,
+    which are dropped along with control characters and doubled spaces."""
+    if value is None:
+        return None
+    text = "".join(ch for ch in str(value) if ch != "\ufffd" and (ch.isprintable() or ch == " "))
+    return " ".join(text.split()) or None
+
+
 def vendor_of(txn: dict) -> str:
     """The bank's own text when the server passes it on (`memo`), which is
     what statements show and what history suggestions know; then the
@@ -300,7 +310,8 @@ def record_response(cur, connection_id: int, body: dict) -> None:
                 name = EXCLUDED.name, currency = EXCLUDED.currency,
                 balance = EXCLUDED.balance, balance_date = EXCLUDED.balance_date
             """,
-            (connection_id, str(a["id"]), a.get("conn_id"), org, a.get("name"), a.get("currency"), balance, bdate),
+            (connection_id, str(a["id"]), a.get("conn_id"), clean_name(org), clean_name(a.get("name")),
+             a.get("currency"), balance, bdate),
         )
 
 
