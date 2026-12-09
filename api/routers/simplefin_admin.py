@@ -56,6 +56,9 @@ class AccountIn(BaseModel):
     import_from: str | None = None
     invert_amount: bool = True
     enabled: bool = False
+    # Move every other enabled card of the same family to this first date too
+    # (they must share one; see save_account).
+    apply_to_family: bool = False
 
 
 def _make_client(url: str) -> sf_client.SimpleFinClient:
@@ -374,22 +377,64 @@ def save_account(data: AccountIn, request: Request, user: dict = Depends(current
                 detail=f"Statements for this card already reach {latest.isoformat()}; start on "
                        f"{(latest + timedelta(days=1)).isoformat()} or later so they do not overlap",
             )
+    # Cards of one family share one first date. Statement uploads skip a
+    # family's rows from its earliest SimpleFIN date (statements cannot tell
+    # the family's cards apart), so a card starting later would lose the days
+    # in between: neither source would bring them in.
+    siblings = []
+    if data.enabled:
+        family = card_family(data.card_issuer)
+        with conn.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(
+                "SELECT connection_id, id, name, card_issuer, import_from FROM simplefin_accounts "
+                "WHERE enabled AND NOT (connection_id = %s AND id = %s)",
+                (data.connection_id, data.account_id),
+            )
+            siblings = [r for r in cur.fetchall() if card_family(r["card_issuer"]) == family]
+        differing = [s for s in siblings if s["import_from"] != import_from]
+        if differing and not data.apply_to_family:
+            others = ", ".join(sorted({s["card_issuer"] for s in differing}))
+            raise HTTPException(
+                409,
+                detail=f"{others} already imports from {differing[0]['import_from'].isoformat()}. Cards of one "
+                       f"family share a first date: use that date, or move them all to "
+                       f"{import_from.isoformat()}.",
+            )
     with conn.cursor() as cur:
         cur.execute(
             """
             UPDATE simplefin_accounts
-            SET card_issuer = %s, import_from = %s, invert_amount = %s, enabled = %s
+            SET card_issuer = %s, import_from = %s, invert_amount = %s, enabled = %s,
+                -- An earlier first date needs those days fetched: forget the
+                -- sync position so the next sync starts from import_from.
+                last_synced_at = CASE WHEN %s::date < import_from THEN NULL ELSE last_synced_at END
             WHERE connection_id = %s AND id = %s
             """,
-            (data.card_issuer or None, import_from, data.invert_amount, data.enabled,
+            (data.card_issuer or None, import_from, data.invert_amount, data.enabled, import_from,
              data.connection_id, data.account_id),
         )
+        moved = []
+        if data.apply_to_family:
+            for sib in siblings:
+                if sib["import_from"] == import_from:
+                    continue
+                cur.execute(
+                    """
+                    UPDATE simplefin_accounts
+                    SET import_from = %s,
+                        last_synced_at = CASE WHEN %s::date < import_from THEN NULL ELSE last_synced_at END
+                    WHERE connection_id = %s AND id = %s
+                    """,
+                    (import_from, import_from, sib["connection_id"], sib["id"]),
+                )
+                moved.append(sib["card_issuer"])
         audit.record(cur, "simplefin.account_saved", request=request, actor_id=user["id"],
                      target_type="simplefin_account", target_id=f"{data.connection_id}:{data.account_id}",
                      detail={"card": data.card_issuer, "import_from": data.import_from,
-                             "invert_amount": data.invert_amount, "enabled": data.enabled})
+                             "invert_amount": data.invert_amount, "enabled": data.enabled,
+                             "family_moved": moved})
     conn.commit()
-    return {"saved": True}
+    return {"saved": True, "family_moved": moved}
 
 
 @router.post("/admin/simplefin/sync", dependencies=[ADMIN])

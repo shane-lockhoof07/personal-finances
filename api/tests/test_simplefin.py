@@ -452,3 +452,36 @@ def test_errors_never_carry_the_credentials(monkeypatch):
         with pytest.raises(sf_client.SimpleFinError) as info:
             c.accounts(balances_only=True)
     assert PASSWORD not in str(info.value) and info.value.code == "network"
+
+
+def test_cards_of_one_family_share_a_first_date(admin, conn, fake):
+    link(admin)
+    assert enable(admin).status_code == 200  # Blue from 8 days ago
+    # The second Amex card may not start later: Delta's days in between
+    # would be skipped from statements and not fetched either.
+    delta = {"account_id": CHECKING, "card_issuer": "amex_delta"}
+    r = enable(admin, **delta, import_from=ago(6).isoformat())
+    assert r.status_code == 409 and ago(8).isoformat() in r.json()["detail"]
+    assert enable(admin, **delta).status_code == 200  # the same date is fine
+
+    # Moving the family: both cards follow.
+    r = enable(admin, **delta, import_from=ago(5).isoformat(), apply_to_family=True)
+    assert r.status_code == 200 and r.json()["family_moved"] == ["amex_blue"]
+    starts = {a["card_issuer"]: a["import_from"] for a in settings(admin)["connections"][0]["accounts"]}
+    assert starts == {"amex_blue": ago(5).isoformat(), "amex_delta": ago(5).isoformat()}
+    assert settings(admin)["linked_cutovers"] == {"amex": ago(5).isoformat()}
+
+    # Other families and disabled cards are not tied to it.
+    assert enable(admin, account_id=CHECKING, card_issuer="Discover", import_from=ago(3).isoformat()).status_code == 200
+    assert enable(admin, enabled=False, import_from=ago(2).isoformat()).status_code == 200
+
+
+def test_an_earlier_first_date_fetches_the_days_it_adds(admin, conn, fake):
+    link(admin)
+    enable(admin, import_from=ago(4).isoformat())
+    assert admin.post("/admin/simplefin/sync").json()["inserted"] == 1  # the payment
+    # Moving the start back: the next sync must reach back to it, not only
+    # LOOKBACK_DAYS before the previous sync.
+    enable(admin, import_from=ago(20).isoformat())
+    assert settings(admin)["connections"][0]["accounts"][0]["last_synced_at"] is None
+    assert admin.post("/admin/simplefin/sync").json()["inserted"] == 3

@@ -99,7 +99,11 @@ signing in again on the Bridge) is shown on the page.
 Keeping statements and SimpleFIN from counting a purchase twice (the two
 never match row for row: the vendor text differs):
 - **Cutover, SimpleFIN side.** An account cannot be enabled from a date on or
-  before its card family's newest statement row.
+  before its card family's newest statement row, and the enabled cards of one
+  family share one first date (statements skip the family's rows from its
+  earliest date, so a card starting later would lose the days between).
+  Moving a first date earlier resets the account's sync position, so the next
+  sync fetches the days it adds.
 - **Cutover, statement side.** An upload or scan skips statement rows dated on
   or after the cutover of a family with an enabled SimpleFIN account, and says
   how many. Per family, because statements cannot tell variants apart (Amex

@@ -307,6 +307,13 @@ export default {
       return !!(end && a.import_from && a.import_from <= end);
     },
     suggestStart(a) {
+      // A family that already imports from SimpleFIN has one shared date.
+      const s = this.settings;
+      const shared = a.card_issuer && s.linked_cutovers[s.card_families[a.card_issuer]];
+      if (shared) {
+        a.import_from = shared;
+        return;
+      }
       const end = this.statementsEnd(a);
       if (!end || (a.import_from && a.import_from > end)) return;
       const d = new Date(`${end}T00:00:00Z`);
@@ -394,19 +401,27 @@ export default {
         this.previewDialog.loading = false;
       }
     },
-    async saveAccount(c, a) {
+    async saveAccount(c, a, applyToFamily = false) {
       try {
-        await ApiRequests.saveSimpleFinAccount({
+        const { data } = await ApiRequests.saveSimpleFinAccount({
           connection_id: c.id,
           account_id: a.id,
           card_issuer: a.card_issuer || null,
           import_from: a.import_from || null,
           invert_amount: a.invert_amount,
           enabled: a.enabled && !!a.card_issuer && !!a.import_from,
+          apply_to_family: applyToFamily,
         });
-        this.notify("Saved");
+        const moved = data.family_moved || [];
+        this.notify(moved.length ? `Saved; ${moved.join(", ")} now also import from ${a.import_from}` : "Saved");
         await this.load();
       } catch (e) {
+        // Cards of one family share a first date: offer to move them all.
+        if (e?.response?.status === 409 && !applyToFamily
+          && window.confirm(`${detail(e, "")}\n\nMove them all to ${a.import_from}?`)) {
+          await this.saveAccount(c, a, true);
+          return;
+        }
         this.notify(detail(e, "Could not save"), "error");
       }
     },
