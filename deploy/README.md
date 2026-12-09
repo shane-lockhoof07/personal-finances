@@ -44,7 +44,8 @@ part, `--skip-build` to apply manifests only.
 
 ### Time zone
 
-`TIMEZONE` on the API places the backup hour and the overnight AI window;
+`TIMEZONE` on the API places the backup hour, the overnight AI window and
+the daily SimpleFIN fetch (at `SIMPLEFIN_SYNC_HOUR`:20, default 5);
 `timeZone` on the `monthly-report` CronJob places the report. Both default to
 UTC.
 
@@ -65,6 +66,15 @@ kubectl exec -i -n finances-app postgres-0 -- \
   pg_restore -U finances -d finances --clean --if-exists --no-owner --no-privileges < finances.dump
 kubectl rollout restart deployment/api -n finances-app   # runs any newer migrations
 ```
+
+Restore a dump older than the running version in the app. `--clean` drops
+only what the dump contains, so tables a newer migration added (such as the
+SimpleFIN ones) would stay behind, and the API would fail re-running that
+migration. The app empties the schema first.
+
+Restoring a dump from before SimpleFIN was set up removes the linked
+connection with everything else; a new setup token from the SimpleFIN Bridge
+links it again.
 
 ## Accounts
 
