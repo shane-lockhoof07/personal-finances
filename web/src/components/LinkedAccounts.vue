@@ -97,7 +97,7 @@
                   </div>
                 </td>
                 <td>
-                  <v-select v-model="a.card_issuer" :items="settings.cards" density="compact" variant="plain"
+                  <v-select v-model="a.card_issuer" :items="cardItems" density="compact" variant="plain"
                     hide-details clearable placeholder="Not imported" @update:model-value="suggestStart(a)"></v-select>
                 </td>
                 <td>
@@ -244,6 +244,14 @@ const detail = (e, fallback) => {
   return typeof d === "string" ? d : fallback;
 };
 
+// "citi_custom" -> "Citi Custom", like card names elsewhere in the app.
+const cardName = (key) => String(key || "")
+  .replace(/_/g, " ")
+  .split(" ")
+  .filter(Boolean)
+  .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+  .join(" ");
+
 export default {
   name: "LinkedAccounts",
   data() {
@@ -264,8 +272,13 @@ export default {
       return Object.entries(s.linked_cutovers || {}).map(([family, from]) => ({
         family,
         from,
-        cards: Object.keys(s.card_families).filter((c) => s.card_families[c] === family).join(", ") || family,
+        cards: Object.keys(s.card_families).filter((c) => s.card_families[c] === family)
+          .map(cardName).join(", ") || cardName(family),
       }));
+    },
+    // The app's card keys (citi_custom) shown as names (Citi Custom).
+    cardItems() {
+      return (this.settings?.cards || []).map((c) => ({ title: cardName(c), value: c }));
     },
     canAdd() {
       const s = this.settings;
@@ -413,7 +426,7 @@ export default {
           apply_to_family: applyToFamily,
         });
         const moved = data.family_moved || [];
-        this.notify(moved.length ? `Saved; ${moved.join(", ")} now also import from ${a.import_from}` : "Saved");
+        this.notify(moved.length ? `Saved; ${moved.map(cardName).join(", ")} now also import from ${a.import_from}` : "Saved");
         await this.load();
       } catch (e) {
         // Cards of one family share a first date: offer to move them all.
