@@ -193,12 +193,17 @@ async def upload_transactions(
         await run_in_threadpool(_after_import, conn, user["id"])
 
     parsed, skipped = totals.get("parsed"), totals.get("skipped_duplicate")
+    linked = totals.get("skipped_linked") or 0
     if added:
         detail = f"added {added} transaction(s)."
     elif parsed:
         detail = f"added 0 ({parsed} parsed, {skipped} already present)."
+    elif linked:
+        detail = "added 0 transaction(s)."
     else:
         detail = "added 0 transaction(s) (no new rows found to parse)."
+    if linked:
+        detail += f" Skipped {linked} dated in this card's SimpleFIN range (they arrive from SimpleFIN)."
     return {
         "status": "parsed",
         "card_type": card_type,
@@ -206,6 +211,7 @@ async def upload_transactions(
         "added": added,
         "parsed": parsed,
         "skipped_duplicate": skipped,
+        "skipped_linked": linked,
         "misformatted": misformatted,
         "message": f"Detected {card_type}; {detail}" if card_type else f"Card not detected; {detail}",
     }
@@ -215,7 +221,7 @@ async def upload_transactions(
 def scan_imports(request: Request, user: dict = Depends(current_user), conn=Depends(get_db_connection)):
     """Parse any new or changed statement in the imports folder."""
     pre_count, pre_mis = _counts(conn)
-    transaction_parser.parse_transactions()
+    totals = transaction_parser.parse_transactions() or {}
     post_count, post_mis = _counts(conn)
     with conn.cursor() as cur:
         audit.record(cur, "transactions.scanned", request=request, actor_id=user["id"],
@@ -223,4 +229,5 @@ def scan_imports(request: Request, user: dict = Depends(current_user), conn=Depe
         conn.commit()
     if post_count > pre_count:
         _after_import(conn, user["id"])
-    return {"added": post_count - pre_count, "misformatted": post_mis - pre_mis}
+    return {"added": post_count - pre_count, "misformatted": post_mis - pre_mis,
+            "skipped_linked": totals.get("skipped_linked") or 0}

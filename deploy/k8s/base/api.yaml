@@ -57,8 +57,10 @@ spec:
             # entry: the client is two from the end.
             - { name: FORWARDED_HOPS, value: "2" }
             - { name: COOKIE_PATH, value: "/finances/" }
-            # Places the overnight AI window and the backup hour.
+            # Places the overnight AI window, the backup hour and the
+            # daily SimpleFIN fetch (at SIMPLEFIN_SYNC_HOUR:20).
             - { name: TIMEZONE, value: "UTC" }
+            - { name: SIMPLEFIN_SYNC_HOUR, value: "5" }
             - { name: IMPORTS_DIR, value: /data/imports }
             - { name: BACKUP_DIR, value: /data/backups }
             # Private hosts an AI provider may use (a LAN Ollama); the

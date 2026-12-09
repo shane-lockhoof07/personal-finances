@@ -14,7 +14,9 @@ ledger.
 - **Statements in, categories out.** Upload a CSV from Discover, Amex, Capital
   One, Citi, Wells Fargo or Bilt (the card is detected from the file), or drop
   files in the imports folder. Rows are de-duplicated, so overlapping exports
-  are safe.
+  are safe. Optionally, link cards through
+  [SimpleFIN](https://www.simplefin.org) (about $15 a year) and posted
+  transactions arrive daily on their own.
 - **Suggestions you accept with one click.** The category a vendor had last
   time, free and usually right. For vendors history does not know, a fast
   model (Anthropic, or a local model through an OpenAI-compatible API)

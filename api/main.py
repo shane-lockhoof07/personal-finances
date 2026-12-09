@@ -35,6 +35,7 @@ from routers import (
     retirement,
     settings,
     spending,
+    simplefin_admin,
     transactions,
 )
 from scripts import db
@@ -118,7 +119,7 @@ async def csrf_and_headers(request: Request, call_next):
 
 ROUTER_MODULES = (
     auth, ai_admin, backup, balance_sheet, budget, categories, fifty_thirty_twenty, income, investments,
-    money_schedule, money_transfers, net_worth, rent, reports, retirement, settings, spending, transactions,
+    money_schedule, money_transfers, net_worth, rent, reports, retirement, settings, spending, simplefin_admin, transactions,
 )
 for module in ROUTER_MODULES:
     app.include_router(module.router)

@@ -37,6 +37,7 @@ services:
       # One proxy in front (the web nginx).
       FORWARDED_HOPS: "1"
       TIMEZONE: ${TIMEZONE:-UTC}
+      SIMPLEFIN_SYNC_HOUR: ${SIMPLEFIN_SYNC_HOUR:-5}
       IMPORTS_DIR: /data/imports
       BACKUP_DIR: /data/backups
       HOME: /tmp

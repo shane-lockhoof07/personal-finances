@@ -71,6 +71,12 @@ class Settings:
     # IANA name; places the overnight AI window and the backup hour.
     timezone: str = field(default_factory=lambda: os.environ.get("TIMEZONE", "UTC"))
 
+    # --- SimpleFIN (automatic card transactions) ---
+    # Local hour (TIMEZONE) of the daily fetch. Connections themselves are
+    # added in the app (Settings > Linked accounts); with none, the job is a
+    # no-op.
+    simplefin_sync_hour: int = field(default_factory=lambda: _int("SIMPLEFIN_SYNC_HOUR", 5))
+
     # --- Demo mode: generated household, no outbound calls, nightly reset ---
     demo: bool = field(default_factory=lambda: _bool("DEMO", False))
     demo_password: str = field(default_factory=lambda: os.environ.get("DEMO_PASSWORD", ""))

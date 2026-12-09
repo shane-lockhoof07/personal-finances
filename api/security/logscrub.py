@@ -13,6 +13,9 @@ import re
 PATTERNS = [
     re.compile(r"sk-ant-[A-Za-z0-9_\-]{8,}"),
     re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/\-]{8,}=*"),
+    re.compile(r"(?i)\bBasic\s+[A-Za-z0-9+/]{8,}=*"),
+    # Credentials inside a URL (a SimpleFIN Access URL); the scheme is kept.
+    re.compile(r"(?i)(https?://)()[^\s/@:]+:[^\s/@]+@"),
     re.compile(r"(?i)(x-api-key|api[_-]?key|authorization)(['\"]?\s*[:=]\s*['\"]?)[^\s'\",}&]{6,}"),
     # Our own stored ciphertexts are not secrets, but have no business in logs.
     re.compile(r"\bv\d+\.[A-Za-z0-9+/]{40,}={0,2}"),

@@ -3,6 +3,7 @@
 - Scheduled database backups, as configured in Settings (backup.*).
 - The overnight AI pass: every 15 minutes, it runs if inside the window.
 - Expired sessions are pruned hourly.
+- Card transactions are fetched from SimpleFIN daily (a no-op with no connection).
 
 The monthly email report is not here: it is a CronJob (report_job.py) with
 its own image, because it needs a headless browser.
@@ -173,6 +174,24 @@ def prune_sessions():
         conn.close()
 
 
+def run_simplefin_sync():
+    """The daily fetch of posted card transactions."""
+    from simplefin import sync
+
+    conn = db.connect()
+    try:
+        summary = sync.run_scheduled(conn)
+        log.info(
+            "simplefin sync: %s new transaction(s), %s error(s)%s",
+            summary["inserted"], len(summary["errors"]),
+            f", skipped: {summary['skipped']}" if summary["skipped"] else "",
+        )
+    except Exception:
+        log.exception("simplefin sync failed")
+    finally:
+        conn.close()
+
+
 def start_scheduler():
     if config.settings.demo:
         log.info("scheduler: demo mode, only the nightly reset runs")
@@ -183,6 +202,8 @@ def start_scheduler():
         return
     scheduler.add_job(run_ai_refine, IntervalTrigger(minutes=15), id="ai_refine", replace_existing=True)
     scheduler.add_job(prune_sessions, IntervalTrigger(hours=1), id="prune_sessions", replace_existing=True)
+    hour = max(0, min(23, config.settings.simplefin_sync_hour))
+    scheduler.add_job(run_simplefin_sync, CronTrigger(hour=hour, minute=20), id="simplefin_sync", replace_existing=True)
     scheduler.start()
     _schedule_backup_job()
 

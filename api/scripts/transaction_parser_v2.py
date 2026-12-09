@@ -9,6 +9,7 @@ import hashlib
 import json
 import logging
 import os
+from datetime import datetime
 
 import psycopg2
 from psycopg2.extras import execute_values
@@ -124,9 +125,16 @@ def parse_transactions(card_overrides: dict = None, force: bool = False, only: s
     conn.commit()
     parsed_hashes = _load_parsed_hashes(cur)
 
+    # Cards whose newer transactions come from SimpleFIN: their statement rows
+    # from the cutover on are skipped, or each purchase would appear twice.
+    from simplefin.sync import linked_cutovers
+
+    cutovers = linked_cutovers(cur)
+    conn.commit()
+
     # Process all files
     all_misformatted = []
-    totals = {"parsed": 0, "inserted": 0, "skipped_duplicate": 0}
+    totals = {"parsed": 0, "inserted": 0, "skipped_duplicate": 0, "skipped_linked": 0}
 
     for filename in os.listdir(abs_directory):
         file_path = os.path.join(abs_directory, filename)
@@ -163,6 +171,11 @@ def parse_transactions(card_overrides: dict = None, force: bool = False, only: s
                 all_misformatted.extend(mis_trans)
 
             if trans:
+                trans, linked = split_linked(trans, cutovers)
+                totals["skipped_linked"] += len(linked)
+                if linked:
+                    log.info(f"{filename}: skipped {len(linked)} row(s) dated in a card's SimpleFIN range")
+            if trans:
                 summary = _insert_transactions(conn, cur, trans)
                 for k in totals:
                     totals[k] += summary.get(k, 0)
@@ -193,6 +206,17 @@ def parse_transactions(card_overrides: dict = None, force: bool = False, only: s
           f"parsed={totals['parsed']}, inserted={totals['inserted']}, "
           f"skipped_duplicate={totals['skipped_duplicate']}.")
     return totals
+
+
+def split_linked(trans, cutovers: dict) -> tuple[list, list]:
+    """(rows to import, rows left to SimpleFIN): a row is SimpleFIN's when its
+    card family is linked and it is dated on or after the family's cutover."""
+    keep, linked = [], []
+    for t in trans:
+        start = cutovers.get(t.card_family)
+        day = t.date.date() if isinstance(t.date, datetime) else t.date
+        (linked if start and day >= start else keep).append(t)
+    return keep, linked
 
 
 def _insert_transactions(conn, cur, trans):
