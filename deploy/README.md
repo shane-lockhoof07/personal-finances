@@ -47,7 +47,9 @@ part, `--skip-build` to apply manifests only.
 `TIMEZONE` on the API places the backup hour, the overnight AI window and
 the daily SimpleFIN fetch (at `SIMPLEFIN_SYNC_HOUR`:20, default 5);
 `timeZone` on the `monthly-report` CronJob places the report. Both default to
-UTC.
+UTC. An admin can override the API's time zone and the fetch time in the app
+(Settings > Linked accounts > Schedule); these variables are then only the
+defaults. The report's `timeZone` stays in the overlay.
 
 ### A local model
 

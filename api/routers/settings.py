@@ -1,5 +1,11 @@
+import logging
+from functools import lru_cache
+from zoneinfo import ZoneInfo, available_timezones
+
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg2.extras import Json, RealDictCursor
+
+import config
 
 from scripts.db import get_db_connection
 
@@ -82,6 +88,12 @@ DEFAULT_SETTINGS = {
     "backup.hour": 3,              # 0-23, local server time
     "backup.dayOfWeek": 0,        # 0=Monday .. 6=Sunday (used when weekly)
     "backup.retention": 14,       # number of backups to keep
+    # Settings -> Linked accounts -> Schedule. None means the deployment's
+    # TIMEZONE / SIMPLEFIN_SYNC_HOUR (minute 20). The time zone places every
+    # scheduled job, the overnight AI window and SimpleFIN's day boundaries.
+    "general.timezone": None,
+    "simplefin.syncHour": None,
+    "simplefin.syncMinute": None,
 }
 
 # Settings keys that affect the scheduled-backup job; changing any of these via
@@ -92,6 +104,68 @@ BACKUP_SCHEDULE_KEYS = {
     "backup.hour",
     "backup.dayOfWeek",
 }
+
+# Settings that move scheduled jobs; changing any reschedules them all.
+SCHEDULE_KEYS = {"general.timezone", "simplefin.syncHour", "simplefin.syncMinute"}
+
+log = logging.getLogger("finances.settings")
+
+
+@lru_cache(maxsize=1)
+def _zones() -> frozenset:
+    return frozenset(available_timezones())
+
+
+def _valid_timezone(name) -> bool:
+    if not isinstance(name, str) or name not in _zones():
+        return False
+    try:
+        ZoneInfo(name)
+    except Exception:
+        return False
+    return True
+
+
+def _valid_int(value, lo, hi) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and lo <= value <= hi
+
+
+def _check_schedule_value(key, value):
+    """400 for a schedule value the scheduler could not use. None clears an
+    override back to the deployment's default."""
+    if value is None:
+        return
+    ok = {
+        "general.timezone": lambda: _valid_timezone(value),
+        "simplefin.syncHour": lambda: _valid_int(value, 0, 23),
+        "simplefin.syncMinute": lambda: _valid_int(value, 0, 59),
+    }[key]()
+    if not ok:
+        raise HTTPException(status_code=400, detail=f"Invalid value for {key}")
+
+
+def apply_schedule_settings(cur) -> None:
+    """Make the stored schedule overrides (or the deployment's defaults) the
+    running values. Called at startup, after a change and after a restore."""
+    s = config.settings
+    tz = get_setting(cur, "general.timezone")
+    s.timezone = tz if _valid_timezone(tz) else s.deploy_timezone
+    hour = get_setting(cur, "simplefin.syncHour")
+    s.simplefin_sync_hour = hour if _valid_int(hour, 0, 23) else s.deploy_sync_hour
+    minute = get_setting(cur, "simplefin.syncMinute")
+    s.simplefin_sync_minute = minute if _valid_int(minute, 0, 59) else s.deploy_sync_minute
+
+
+def apply_schedule_and_reschedule(conn) -> None:
+    """Best-effort: never fail a save or a restore over it."""
+    try:
+        with conn.cursor() as cur:
+            apply_schedule_settings(cur)
+        from scheduler import reschedule_all
+
+        reschedule_all()
+    except Exception:
+        log.exception("applying the schedule settings failed")
 
 
 def _load_settings(cur):
@@ -131,10 +205,13 @@ def get_settings(conn=Depends(get_db_connection)):
 
 @router.patch("/settings", dependencies=[MEMBER])
 def update_settings(data: dict, user: dict = Depends(current_user), conn=Depends(get_db_connection)):
-    # Presets are for members; the backup schedule is an admin's.
-    if any(k.startswith("backup.") for k in data) and not has_role(user, "admin"):
-        raise HTTPException(status_code=403, detail="Only an admin can change the backup schedule")
+    # Presets are for members; the backup schedule and the job schedule are an admin's.
+    if any(k.startswith("backup.") or k in SCHEDULE_KEYS for k in data) and not has_role(user, "admin"):
+        raise HTTPException(status_code=403, detail="Only an admin can change scheduled jobs")
+    for key in SCHEDULE_KEYS & data.keys():
+        _check_schedule_value(key, data[key])
     touched_backup_schedule = False
+    touched_schedule = bool(SCHEDULE_KEYS & data.keys())
     with conn.cursor(cursor_factory=RealDictCursor) as cur:
         for key, value in data.items():
             # Ignore unknown keys so the table only ever holds real presets.
@@ -153,15 +230,15 @@ def update_settings(data: dict, user: dict = Depends(current_user), conn=Depends
 
         result = _load_settings(cur)
 
-    # If a backup-schedule preset changed, reschedule the job so it takes effect
-    # without an API restart. Best-effort: never fail the settings save over it.
-    if touched_backup_schedule:
+    # If a schedule preset changed, reschedule so it takes effect without an
+    # API restart. Best-effort: never fail the settings save over it.
+    if touched_schedule:
+        apply_schedule_and_reschedule(conn)
+    elif touched_backup_schedule:
         try:
             from scheduler import reschedule_backup_job
             reschedule_backup_job()
         except Exception:
-            import logging
-
-            logging.getLogger("finances.settings").exception("rescheduling backups failed")
+            log.exception("rescheduling backups failed")
 
     return result

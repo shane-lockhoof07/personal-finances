@@ -70,8 +70,9 @@ statements:
    (suggested: the day after that card's latest statement), check the
    preview, and turn on Import. Cards a statement cannot tell apart (two Amex,
    two Capital One, two Citi) share one start date.
-4. Press Sync now, or wait for the daily fetch at `SIMPLEFIN_SYNC_HOUR`:20
-   local time (default 5). New rows wait to be categorized like uploaded ones.
+4. Press Sync now, or wait for the daily fetch (05:20 by default; set the
+   time and the time zone under Settings > Linked accounts > Schedule). New
+   rows wait to be categorized like uploaded ones.
 
 From a card's start date on, statement uploads skip that card's rows, and
 Settings > Linked accounts lists any likely duplicates. See

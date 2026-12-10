@@ -210,8 +210,25 @@ def start_scheduler():
     scheduler.add_job(run_ai_refine, IntervalTrigger(minutes=15), id="ai_refine", replace_existing=True)
     scheduler.add_job(prune_sessions, IntervalTrigger(hours=1), id="prune_sessions", replace_existing=True)
     hour = max(0, min(23, config.settings.simplefin_sync_hour))
-    scheduler.add_job(run_simplefin_sync, _cron(hour=hour, minute=20), id="simplefin_sync", replace_existing=True)
     scheduler.start()
+    _schedule_simplefin_job()
+    _schedule_backup_job()
+
+
+def _schedule_simplefin_job():
+    s = config.settings
+    hour = max(0, min(23, s.simplefin_sync_hour))
+    minute = max(0, min(59, s.simplefin_sync_minute))
+    scheduler.add_job(run_simplefin_sync, _cron(hour=hour, minute=minute), id="simplefin_sync",
+                      name="run_simplefin_sync", replace_existing=True)
+    log.info("SimpleFIN sync registered: daily at %02d:%02d %s", hour, minute, s.timezone)
+
+
+def reschedule_all():
+    """Re-place every cron job after the time zone or the sync time changed."""
+    if not config.settings.scheduler_enabled or config.settings.demo or not scheduler.running:
+        return
+    _schedule_simplefin_job()
     _schedule_backup_job()
 
 

@@ -226,7 +226,14 @@ def simplefin_settings(conn=Depends(get_db_connection)):
         "demo": config.settings.demo,
         "tokens_storable": crypto.available(),
         "sync_hour": config.settings.simplefin_sync_hour,
+        "sync_minute": config.settings.simplefin_sync_minute,
         "timezone": config.settings.timezone,
+        # What a cleared override falls back to (the deployment's settings).
+        "defaults": {
+            "timezone": config.settings.deploy_timezone,
+            "sync_hour": config.settings.deploy_sync_hour,
+            "sync_minute": config.settings.deploy_sync_minute,
+        },
         "daily_request_limit": sf_sync.DAILY_REQUEST_LIMIT,
         "cards": cards,
         # For the page: which family each card is in, where each family's

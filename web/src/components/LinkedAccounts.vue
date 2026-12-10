@@ -14,8 +14,8 @@
           Linked accounts
         </v-card-title>
         <v-card-subtitle>
-          Posted card transactions arrive daily at {{ String(settings.sync_hour).padStart(2, "0") }}:20
-          ({{ settings.timezone }}) through SimpleFIN. Pending ones wait until they post.
+          Posted card transactions arrive daily at {{ syncTimeText }} ({{ settings.timezone }}) through
+          SimpleFIN. Pending ones wait until they post.
         </v-card-subtitle>
         <v-card-text>
           <ol class="ml-5 mb-4 text-body-2">
@@ -44,6 +44,34 @@
           </v-btn>
           <v-btn variant="text" :disabled="!settings.connections.length || settings.demo" :loading="syncing"
             @click="syncNow">Sync now</v-btn>
+        </v-card-actions>
+      </v-card>
+
+      <v-card v-if="!settings.demo" variant="outlined" class="mb-4">
+        <v-card-title class="text-h6">
+          <v-icon start>mdi-clock-outline</v-icon>
+          Schedule
+        </v-card-title>
+        <v-card-text>
+          <v-row dense>
+            <v-col cols="12" md="6">
+              <v-autocomplete v-model="schedule.timezone" :items="timezoneItems" label="Time zone"
+                density="compact" variant="outlined"
+                :hint="`Also places scheduled backups and the overnight AI pass. Default: ${settings.defaults.timezone}`"
+                persistent-hint></v-autocomplete>
+            </v-col>
+            <v-col cols="12" md="3">
+              <v-text-field v-model="schedule.time" type="time" label="Daily fetch" density="compact"
+                variant="outlined" :hint="`Default: ${defaultSyncTime}`" persistent-hint></v-text-field>
+            </v-col>
+          </v-row>
+        </v-card-text>
+        <v-card-actions>
+          <v-btn color="primary" variant="flat" :loading="savingSchedule"
+            :disabled="!scheduleChanged || !schedule.timezone || !schedule.time" @click="saveSchedule(false)">
+            Save schedule
+          </v-btn>
+          <v-btn variant="text" :loading="savingSchedule" @click="saveSchedule(true)">Use defaults</v-btn>
         </v-card-actions>
       </v-card>
 
@@ -252,6 +280,8 @@ const cardName = (key) => String(key || "")
   .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
   .join(" ");
 
+const hhmm = (h, m) => `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+
 export default {
   name: "LinkedAccounts",
   data() {
@@ -262,10 +292,29 @@ export default {
       draft: { setup_token: "", label: "" },
       previewDialog: { show: false, loading: false, rows: [], account: null },
       dupes: { loading: false, pairs: null },
+      schedule: { timezone: "", time: "" },
+      savingSchedule: false,
       snack: { show: false, text: "", color: "success" },
     };
   },
   computed: {
+    syncTimeText() {
+      return hhmm(this.settings.sync_hour, this.settings.sync_minute);
+    },
+    defaultSyncTime() {
+      const d = this.settings.defaults;
+      return hhmm(d.sync_hour, d.sync_minute);
+    },
+    timezoneItems() {
+      const zones = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [];
+      const all = new Set(zones);
+      ["UTC", this.settings?.timezone, this.settings?.defaults?.timezone].forEach((z) => z && all.add(z));
+      return [...all].sort();
+    },
+    scheduleChanged() {
+      const s = this.settings;
+      return !!s && (this.schedule.timezone !== s.timezone || this.schedule.time !== this.syncTimeText);
+    },
     cutoverNotes() {
       const s = this.settings;
       if (!s) return [];
@@ -295,8 +344,28 @@ export default {
     async load() {
       try {
         this.settings = (await ApiRequests.getSimpleFinSettings()).data;
+        this.schedule = { timezone: this.settings.timezone, time: this.syncTimeText };
       } catch (e) {
         this.notify(detail(e, "Failed to load linked accounts"), "error");
+      }
+    },
+    async saveSchedule(useDefaults) {
+      let body;
+      if (useDefaults) {
+        body = { "general.timezone": null, "simplefin.syncHour": null, "simplefin.syncMinute": null };
+      } else {
+        const [h, m] = this.schedule.time.split(":").map(Number);
+        body = { "general.timezone": this.schedule.timezone, "simplefin.syncHour": h, "simplefin.syncMinute": m };
+      }
+      this.savingSchedule = true;
+      try {
+        await ApiRequests.updateSettings(body);
+        await this.load();
+        this.notify(`Daily fetch at ${this.syncTimeText} (${this.settings.timezone})`);
+      } catch (e) {
+        this.notify(detail(e, "Failed to save the schedule"), "error");
+      } finally {
+        this.savingSchedule = false;
       }
     },
     statusColor(status) {
