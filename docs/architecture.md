@@ -85,7 +85,9 @@ amount sign is confirmed against a preview (SimpleFIN reports money into the
 account as positive, so card purchases are negative and "Flip sign" defaults
 to on).
 
-A daily job (`SIMPLEFIN_SYNC_HOUR`, also "Sync now") makes one request per
+A daily job (05:20 local by default, `SIMPLEFIN_SYNC_HOUR`; an admin can move
+it and the app's time zone under Settings > Linked accounts > Schedule, which
+reschedules the jobs live; also "Sync now") makes one request per
 connection for all its enabled accounts, from the later of each first date and
 ten days before the previous sync, in pieces of at most 45 days. It imports
 only posted transactions, dated by when they happened, with the bank's own

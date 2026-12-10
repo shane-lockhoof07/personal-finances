@@ -63,6 +63,12 @@ async def lifespan(app: FastAPI):
         ran = migrate(conn)
         if ran:
             log.info("migrations applied: %s", ", ".join(ran))
+        # An admin's time zone and sync time, before any job is placed.
+        from routers.settings import apply_schedule_settings
+
+        with conn.cursor() as cur:
+            apply_schedule_settings(cur)
+        conn.rollback()
     finally:
         conn.close()
     if config.settings.demo:
@@ -86,7 +92,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="Finances API",
-    version="2.0.0",
+    version="2.1.0",
     lifespan=lifespan,
     docs_url=None,
     redoc_url=None,

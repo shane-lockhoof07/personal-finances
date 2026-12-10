@@ -24,6 +24,13 @@ log = logging.getLogger("finances.scheduler")
 # Create scheduler instance
 scheduler = BackgroundScheduler(timezone=config.settings.timezone)
 
+
+def _cron(**fields) -> CronTrigger:
+    """A CronTrigger in the app's TIMEZONE. APScheduler 3 gives a trigger
+    built on its own the machine's zone (UTC in the container), not the
+    scheduler's, so every cron trigger is made here."""
+    return CronTrigger(timezone=config.settings.timezone, **fields)
+
 # Map "0..6" (Mon..Sun, as stored in settings) to APScheduler day_of_week tokens.
 _WEEKDAY_TOKENS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 
@@ -96,9 +103,9 @@ def _backup_cron_trigger(cfg):
         except (TypeError, ValueError):
             dow = 0
         dow = max(0, min(6, dow))
-        return CronTrigger(day_of_week=_WEEKDAY_TOKENS[dow], hour=hour, minute=0)
+        return _cron(day_of_week=_WEEKDAY_TOKENS[dow], hour=hour, minute=0)
     # Default: daily
-    return CronTrigger(hour=hour, minute=0)
+    return _cron(hour=hour, minute=0)
 
 
 def _schedule_backup_job():
@@ -197,14 +204,31 @@ def start_scheduler():
         log.info("scheduler: demo mode, only the nightly reset runs")
         import demo
 
-        scheduler.add_job(demo.reset, CronTrigger(hour=4, minute=0), id="demo_reset", replace_existing=True)
+        scheduler.add_job(demo.reset, _cron(hour=4, minute=0), id="demo_reset", replace_existing=True)
         scheduler.start()
         return
     scheduler.add_job(run_ai_refine, IntervalTrigger(minutes=15), id="ai_refine", replace_existing=True)
     scheduler.add_job(prune_sessions, IntervalTrigger(hours=1), id="prune_sessions", replace_existing=True)
     hour = max(0, min(23, config.settings.simplefin_sync_hour))
-    scheduler.add_job(run_simplefin_sync, CronTrigger(hour=hour, minute=20), id="simplefin_sync", replace_existing=True)
     scheduler.start()
+    _schedule_simplefin_job()
+    _schedule_backup_job()
+
+
+def _schedule_simplefin_job():
+    s = config.settings
+    hour = max(0, min(23, s.simplefin_sync_hour))
+    minute = max(0, min(59, s.simplefin_sync_minute))
+    scheduler.add_job(run_simplefin_sync, _cron(hour=hour, minute=minute), id="simplefin_sync",
+                      name="run_simplefin_sync", replace_existing=True)
+    log.info("SimpleFIN sync registered: daily at %02d:%02d %s", hour, minute, s.timezone)
+
+
+def reschedule_all():
+    """Re-place every cron job after the time zone or the sync time changed."""
+    if not config.settings.scheduler_enabled or config.settings.demo or not scheduler.running:
+        return
+    _schedule_simplefin_job()
     _schedule_backup_job()
 
 

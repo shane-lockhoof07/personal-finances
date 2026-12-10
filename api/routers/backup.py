@@ -135,6 +135,10 @@ def _restore(tmp_path: str, safety_path: str, operator: dict) -> dict:
             cur.execute("SELECT id FROM users WHERE lower(username) = lower(%s)", (operator["username"],))
             operator_id = cur.fetchone()["id"]
         conn.commit()
+        # The restored settings may place the jobs elsewhere.
+        from routers.settings import apply_schedule_and_reschedule
+
+        apply_schedule_and_reschedule(conn)
         return {"migrations": ran, "operator_reseeded": operator_reseeded, "operator_id": operator_id}
     finally:
         conn.close()

@@ -68,7 +68,9 @@ class Settings:
 
     # --- Background work, all in the one API process ---
     scheduler_enabled: bool = field(default_factory=lambda: _bool("SCHEDULER_ENABLED", True))
-    # IANA name; places the overnight AI window and the backup hour.
+    # IANA name; places the overnight AI window, the backup hour and the daily
+    # SimpleFIN fetch. An admin can override it in Settings (general.timezone);
+    # this is then only the default.
     timezone: str = field(default_factory=lambda: os.environ.get("TIMEZONE", "UTC"))
 
     # --- SimpleFIN (automatic card transactions) ---
@@ -76,6 +78,13 @@ class Settings:
     # added in the app (Settings > Linked accounts); with none, the job is a
     # no-op.
     simplefin_sync_hour: int = field(default_factory=lambda: _int("SIMPLEFIN_SYNC_HOUR", 5))
+    simplefin_sync_minute: int = 20
+
+    def __post_init__(self):
+        # What the deployment set, for when an admin's override is cleared.
+        self.deploy_timezone = self.timezone
+        self.deploy_sync_hour = self.simplefin_sync_hour
+        self.deploy_sync_minute = self.simplefin_sync_minute
 
     # --- Demo mode: generated household, no outbound calls, nightly reset ---
     demo: bool = field(default_factory=lambda: _bool("DEMO", False))
