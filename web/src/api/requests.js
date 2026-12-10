@@ -80,6 +80,47 @@ class ApiRequests {
     return API.get("/admin/audit", { params: { limit } });
   }
 
+  // --- Linked accounts through SimpleFIN (admin) ---
+  static getSimpleFinSettings() {
+    return API.get("/admin/simplefin");
+  }
+
+  static addSimpleFinConnection(data) {
+    return API.post("/admin/simplefin/connections", data);
+  }
+
+  static refreshSimpleFinConnection(id) {
+    return API.post(`/admin/simplefin/connections/${id}/refresh`);
+  }
+
+  static deleteSimpleFinConnection(id) {
+    return API.delete(`/admin/simplefin/connections/${id}`);
+  }
+
+  static previewSimpleFinAccount(connectionId, accountId) {
+    return API.get(`/admin/simplefin/connections/${connectionId}/preview`, { params: { account: accountId } });
+  }
+
+  static saveSimpleFinAccount(data) {
+    return API.put("/admin/simplefin/accounts", data);
+  }
+
+  static syncSimpleFinNow() {
+    return API.post("/admin/simplefin/sync");
+  }
+
+  static getSimpleFinDuplicates() {
+    return API.get("/admin/simplefin/duplicates");
+  }
+
+  static deleteSimpleFinDuplicate(transactionId) {
+    return API.delete(`/admin/simplefin/duplicates/${transactionId}`);
+  }
+
+  static dismissSimpleFinDuplicate(a, b) {
+    return API.post("/admin/simplefin/duplicates/dismiss", { a, b });
+  }
+
   // --- AI (admin) ---
   static getAiSettings() {
     return API.get("/admin/ai");

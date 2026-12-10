@@ -72,6 +72,51 @@ are configured in `api/scripts/parser_config.yaml`; the card is detected from
 the CSV's header. Rows that do not parse land in "misformatted" for a person
 to enter by hand.
 
+## Linked accounts (SimpleFIN)
+
+Optional. An admin creates a setup token on the SimpleFIN Bridge and pastes
+it in Settings > Linked accounts. The API claims it once (the token holds a
+claim URL; the answer is an Access URL with its own credentials), stores the
+Access URL encrypted (`simplefin_connections`) and lists its accounts
+(`simplefin_accounts`). One Access URL can cover several bank logins. Each
+account is imported only after it is mapped to one of the app's cards, given
+a first date (so it does not overlap that card's CSV statements) and its
+amount sign is confirmed against a preview (SimpleFIN reports money into the
+account as positive, so card purchases are negative and "Flip sign" defaults
+to on).
+
+A daily job (`SIMPLEFIN_SYNC_HOUR`, also "Sync now") makes one request per
+connection for all its enabled accounts, from the later of each first date and
+ten days before the previous sync, in pieces of at most 45 days. It imports
+only posted transactions, dated by when they happened, with the bank's own
+text (`memo`) as the vendor where the server passes it on, and de-duplicates
+on `transactions.external_id` (`simplefin:<account>:<id>`). SimpleFIN expects
+at most 24 requests a day per Access URL and may disable one that keeps going
+past that, so every request (previews and refreshes too) is counted and the
+app stops at 20. The server's `errlist` (for example a bank login that needs
+signing in again on the Bridge) is shown on the page.
+
+Keeping statements and SimpleFIN from counting a purchase twice (the two
+never match row for row: the vendor text differs):
+- **Cutover, SimpleFIN side.** An account cannot be enabled from a date on or
+  before its card family's newest statement row, and the enabled cards of one
+  family share one first date (statements skip the family's rows from its
+  earliest date, so a card starting later would lose the days between).
+  Moving a first date earlier resets the account's sync position, so the next
+  sync fetches the days it adds.
+- **Cutover, statement side.** An upload or scan skips statement rows dated on
+  or after the cutover of a family with an enabled SimpleFIN account, and says
+  how many. Per family, because statements cannot tell variants apart (Amex
+  Blue and Delta, for one).
+- **Re-issued ids.** Some banks re-issue SimpleFIN ids for whole blocks of
+  days (Capital One, September 2026). A new id that matches a row of the same
+  account by date, amount and vendor, whose old id the server no longer
+  returns, re-keys that row instead of adding one; matches are one to one.
+- **Duplicate check.** Settings > Linked accounts lists likely pairs (same
+  family and amount within 3 days, statement against SimpleFIN; or two
+  identical SimpleFIN rows). Deleting a SimpleFIN row records its id so the
+  next sync does not bring it back; a pair can be marked "not a duplicate".
+
 ## Category suggestions
 
 Three sources, cheapest first (`api/ai/suggestions.py`):

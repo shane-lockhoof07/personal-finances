@@ -8,6 +8,7 @@
 | Statement files | Raw exports from the card issuers. |
 | Backups | A dump holds everything above, plus the users table. |
 | AI keys saved in the app | They cost money. |
+| SimpleFIN Access URLs | Read access to every linked account's transactions and balances, until revoked on the SimpleFIN Bridge. |
 | AI spend | A stolen session or a loop could run up a bill. |
 | The network the app runs on | The API makes outbound calls; it must not become a way into the LAN. |
 
@@ -73,6 +74,22 @@ among existing categories, and it never changes a transaction by itself.
 - Monthly spend limits, per person and for the overnight pass, checked
   before every call.
 
+### Linked accounts (SimpleFIN)
+- The Access URL carries its own credentials. It is encrypted like AI keys
+  (bound to its row), never returned to the browser or written to the audit
+  log, and covered by `cli.py reencrypt`; the log filter scrubs credentials in
+  URLs and Basic auth headers.
+- Both the claim URL inside a setup token and the Access URL it yields go
+  through netguard: https to public addresses only, checked before every
+  request, so a crafted token cannot point the API inside the network.
+- Admin only, refused in the demo. A token is claimed only when the master
+  key is set, so a one-time token is not spent on a connection that cannot
+  be stored. Adding, removing and account changes are audited.
+- Requests are counted per connection and stop at 20 a day, below
+  SimpleFIN's expected 24, past which it may disable the Access URL.
+- Nothing is imported until an admin maps the account to a card, chooses a
+  first date and confirms the amount sign against a preview.
+
 ### Errors, logs, audit
 - Errors carry a generic message; details go to the API log. Validation
   errors name the field, not the submitted value.
@@ -101,3 +118,5 @@ among existing categories, and it never changes a transaction by itself.
 - Backups on disk are not encrypted; put them on storage you trust, and
   encrypt anything you copy off the machine.
 - The monthly report email is only as private as the mailbox it goes to.
+- Removing a connection here does not revoke its Access URL; that is done
+  on the SimpleFIN Bridge (the page says so when removing).

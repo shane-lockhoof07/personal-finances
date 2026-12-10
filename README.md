@@ -14,7 +14,9 @@ ledger.
 - **Statements in, categories out.** Upload a CSV from Discover, Amex, Capital
   One, Citi, Wells Fargo or Bilt (the card is detected from the file), or drop
   files in the imports folder. Rows are de-duplicated, so overlapping exports
-  are safe.
+  are safe. Optionally, link cards through
+  [SimpleFIN](https://www.simplefin.org) (about $15 a year) and posted
+  transactions arrive daily on their own.
 - **Suggestions you accept with one click.** The category a vendor had last
   time, free and usually right. For vendors history does not know, a fast
   model (Anthropic, or a local model through an OpenAI-compatible API)
@@ -25,7 +27,7 @@ ledger.
   forecast, a 45-day money schedule, stock vesting, an annual balance sheet,
   and a coast-FIRE retirement calculator.
 - **Several people, three roles**: viewers read, members record and edit,
-  admins also manage users, AI settings and backups.
+  admins also manage users, AI settings, linked accounts and backups.
 
 | | |
 |---|---|
@@ -54,16 +56,37 @@ docker compose exec api python cli.py create-user --username you --role admin
 Then add the others under Settings > Users, and (optionally) an AI provider
 under Settings > AI.
 
+### Linked cards (optional)
+
+To have posted card transactions arrive daily instead of uploading
+statements:
+
+1. Sign up at the [SimpleFIN Bridge](https://beta-bridge.simplefin.org)
+   (about $15 a year), connect your banks there, and create a setup token.
+2. Paste the token in Settings > Linked accounts. It can be claimed only
+   once; the app stores the resulting access URL encrypted with
+   `FIN_MASTER_KEYS`.
+3. For each account, choose the card it is in this app and a start date
+   (suggested: the day after that card's latest statement), check the
+   preview, and turn on Import. Cards a statement cannot tell apart (two Amex,
+   two Capital One, two Citi) share one start date.
+4. Press Sync now, or wait for the daily fetch at `SIMPLEFIN_SYNC_HOUR`:20
+   local time (default 5). New rows wait to be categorized like uploaded ones.
+
+From a card's start date on, statement uploads skip that card's rows, and
+Settings > Linked accounts lists any likely duplicates. See
+[Linked accounts](docs/architecture.md#linked-accounts-simplefin) for how.
+
 ## How it is built
 
 | Part | Stack |
 |---|---|
-| [`api`](api) | Python, FastAPI, Postgres (psycopg2), pandas for statement parsing; sign-in, roles, AI settings, backups, the scheduler |
+| [`api`](api) | Python, FastAPI, Postgres (psycopg2), pandas for statement parsing; sign-in, roles, AI settings, SimpleFIN, backups, the scheduler |
 | [`web`](web) | Vue 3, Vuetify, ECharts, served by unprivileged nginx |
 | [`deploy`](deploy) | Kustomize for k3s (Postgres StatefulSet, NetworkPolicies, Pod Security `restricted`), Docker Compose |
 
 - [docs/architecture.md](docs/architecture.md): components, data, sign-in and
-  roles, suggestions, backups, deployment.
+  roles, suggestions, linked accounts, backups, deployment.
 - [docs/threat-model.md](docs/threat-model.md): what it defends against and
   how; [SECURITY.md](SECURITY.md) for reporting.
 - [deploy/README.md](deploy/README.md): Kubernetes, secrets, backups, restore,
@@ -75,9 +98,10 @@ argon2id passwords and server-side sessions in an HttpOnly cookie scoped to
 the app; every route declares a role policy, checked by a test generated from
 the route table; a CSRF header on every change; login rate limits; an
 append-only audit log. Restore takes only `pg_dump` custom-format files, from
-an admin who re-enters their password, after a safety dump. AI keys are
-encrypted with AES-GCM and never sent back to the browser; provider URLs are
-checked against SSRF; monthly AI spend limits. Non-root, read-only containers,
+an admin who re-enters their password, after a safety dump. AI keys and
+SimpleFIN access URLs are encrypted with AES-GCM and never sent back to the
+browser; provider and SimpleFIN URLs are checked against SSRF; monthly AI
+spend limits and a daily SimpleFIN request budget. Non-root, read-only containers,
 digest-pinned images, hash-locked Python dependencies, and NetworkPolicies
 that let the API reach only its database and HTTPS.
 

@@ -5,7 +5,7 @@
     set-password --username U    asks twice, without echo (or --password-stdin)
     list-users
     new-master-key               a key for FIN_MASTER_KEYS
-    reencrypt                    re-seal stored AI keys with the newest master key
+    reencrypt                    re-seal stored AI keys and SimpleFIN access URLs with the newest master key
     export-labels [--out FILE]   category labels as JSON lines
     verify                       compare SOURCE_DATABASE_URL with DATABASE_URL, table by table
 """
@@ -116,19 +116,26 @@ def cmd_new_master_key(args) -> None:
 
 def cmd_reencrypt(args) -> None:
     from ai.config import key_context
+    from simplefin.sync import url_context
 
+    # (table, column, context for a row id): every secret the app stores.
+    sealed_columns = [
+        ("ai_providers", "api_key_ciphertext", key_context),
+        ("simplefin_connections", "access_url_ciphertext", url_context),
+    ]
     conn = db.connect()
     n = 0
     with conn, conn.cursor() as cur:
-        cur.execute("SELECT id, api_key_ciphertext FROM ai_providers WHERE api_key_ciphertext IS NOT NULL")
-        for pid, sealed in cur.fetchall():
-            if crypto.version_of(sealed) == crypto.current_version():
-                continue
-            plain = crypto.decrypt(sealed, context=key_context(pid))
-            cur.execute("UPDATE ai_providers SET api_key_ciphertext = %s WHERE id = %s",
-                        (crypto.encrypt(plain, context=key_context(pid)), pid))
-            n += 1
-    print(f"re-encrypted {n} key(s)")
+        for table, column, context in sealed_columns:
+            cur.execute(f"SELECT id, {column} FROM {table} WHERE {column} IS NOT NULL")
+            for row_id, sealed in cur.fetchall():
+                if crypto.version_of(sealed) == crypto.current_version():
+                    continue
+                plain = crypto.decrypt(sealed, context=context(row_id))
+                cur.execute(f"UPDATE {table} SET {column} = %s WHERE id = %s",
+                            (crypto.encrypt(plain, context=context(row_id)), row_id))
+                n += 1
+    print(f"re-encrypted {n} secret(s)")
 
 
 def cmd_export_labels(args) -> None:
