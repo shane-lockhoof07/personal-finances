@@ -11,6 +11,7 @@ resources:
   - api.yaml
   - web.yaml
   - reports.yaml
+  - backup.yaml
 configMapGenerator:
   - name: postgres-init
     namespace: finances-app

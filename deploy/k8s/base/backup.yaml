@@ -1,0 +1,75 @@
+# Nightly database dump to the finances-files volume, in _db/. Keeps the
+# newest 14. Custom format; restore into an empty database with
+#   pg_restore --no-owner --no-privileges -U finances -d finances <file>
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: db-backup
+  namespace: finances-app
+spec:
+  schedule: "40 3 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 3600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels: { app: db-backup }
+        spec:
+          # Never, not OnFailure: a failed pod stays, with its logs.
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            # The same user as the API, which owns the files volume.
+            runAsNonRoot: true
+            runAsUser: 65532
+            runAsGroup: 65532
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: dump
+              image: postgres:17-alpine@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities: { drop: ["ALL"] }
+              env:
+                - name: DATABASE_URL
+                  valueFrom:
+                    secretKeyRef: { name: finances-db, key: database-url }
+              command:
+                - /bin/sh
+                - -euc
+                - |
+                  # The whole volume is mounted, not a subPath: Kubernetes
+                  # would create a subPath directory owned by root.
+                  mkdir -p /files/_db
+                  out="/files/_db/finances-$(date +%Y-%m-%d).dump"
+                  # pg_dump wants a plain postgresql:// URL; drop any +driver suffix.
+                  url=$(printf '%s' "$DATABASE_URL" | sed -E 's#^postgres(ql)?\+[a-z0-9]+://#postgresql://#')
+                  # A new pod's network policy takes a moment to apply, and
+                  # until then Postgres refuses it. Wait up to a minute.
+                  i=0
+                  until pg_isready -q -d "$url"; do
+                    i=$((i + 1)); [ "$i" -ge 30 ] && break
+                    sleep 2
+                  done
+                  echo "database reachable after ~$((i * 2))s"
+                  # Write beside, then rename: a failed run never leaves a
+                  # truncated file that looks like a good backup.
+                  pg_dump -Fc -f "$out.tmp" "$url"
+                  pg_restore --list "$out.tmp" >/dev/null
+                  mv "$out.tmp" "$out"
+                  ls -1t /files/_db/finances-*.dump | tail -n +15 | xargs -r rm -f
+                  ls -l /files/_db
+              volumeMounts:
+                - { name: files, mountPath: /files }
+              resources:
+                requests: { memory: 32Mi, cpu: 10m }
+                limits: { memory: 256Mi, cpu: 500m }
+          volumes:
+            - name: files
+              persistentVolumeClaim: { claimName: finances-files }

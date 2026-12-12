@@ -3,6 +3,7 @@
 #   browser -> ingress -> web:8080 -> api:8000 -> postgres:5432
 #                                            -> AI providers (443, public addresses)
 #   reports job -> postgres:5432, SMTP (587/465, public addresses)
+#   db-backup job -> postgres:5432
 #
 # The API's only way out is HTTPS to public addresses, for the AI provider an
 # admin configures: not the cluster, not the LAN, not a VPN range. A LAN
@@ -92,6 +93,7 @@ spec:
     - from:
         - podSelector: { matchLabels: { app: api } }
         - podSelector: { matchLabels: { app: reports } }
+        - podSelector: { matchLabels: { app: db-backup } }
       ports:
         - { protocol: TCP, port: 5432 }
 ---
@@ -116,3 +118,18 @@ spec:
       ports:
         - { protocol: TCP, port: 587 }
         - { protocol: TCP, port: 465 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: db-backup
+  namespace: finances-app
+spec:
+  podSelector:
+    matchLabels: { app: db-backup }
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - podSelector: { matchLabels: { app: postgres } }
+      ports:
+        - { protocol: TCP, port: 5432 }

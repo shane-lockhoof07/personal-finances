@@ -60,7 +60,10 @@ address and port.
 ## Backups
 
 Settings > Backup & Restore schedules dumps into `backups/` and keeps the
-newest N. A dump is `pg_dump -Fc`; restore it in the app (Settings > Backup &
+newest N. Independently of the app, the `db-backup` CronJob dumps nightly
+into `_db/` (03:40 UTC unless an overlay sets `timeZone`) and keeps 14, so
+there is a backup even when the API is down or the in-app schedule is off.
+A dump is `pg_dump -Fc`; restore it in the app (Settings > Backup &
 Restore > Restore), or by hand:
 
 ```bash
