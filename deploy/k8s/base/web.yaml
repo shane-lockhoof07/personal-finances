@@ -30,7 +30,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: web
-          image: localhost:32000/finances-web:latest
+          image: ghcr.io/shane-lockhoof07/finances-web:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 8080

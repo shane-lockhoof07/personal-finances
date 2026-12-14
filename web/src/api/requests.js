@@ -491,6 +491,14 @@ class ApiRequests {
     return API.get(url, { responseType: "blob" });
   }
 
+  static getUpdate() {
+    return API.get("/admin/update");
+  }
+
+  static startUpdate(to) {
+    return API.post("/admin/update", { to });
+  }
+
   static exportBackup() {
     const url = "/backup/export";
     return API.get(url, { responseType: "blob" });

@@ -8,6 +8,11 @@ starts (two pods, a CLI run beside the API) wait instead of racing.
   idempotent and upgrades a database from any earlier app version, which is
   what lets an old backup be restored and brought forward.
 - Later migrations are `NNNN_name.sql` files in this directory.
+
+Versions it doesn't know are ignored: after a failed update the previous
+version runs on a database the new one has changed. So a migration must leave
+the previous release working: add first, and remove or rename in a later
+release. .github/older-version.sh checks it before every release.
 """
 
 from __future__ import annotations

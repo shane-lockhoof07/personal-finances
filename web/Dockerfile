@@ -6,11 +6,14 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY . .
-RUN npm run build
+ARG VERSION=dev
+RUN VITE_APP_VERSION="$VERSION" npm run build
 
 # nginx as uid 101 on 8080: no root, no privileged port, read-only root.
 FROM ${NGINX_IMAGE}
 COPY --from=build /app/dist /usr/share/nginx/html/finances
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY security-headers.conf /etc/nginx/snippets/security-headers.conf
+ARG VERSION=dev
+ENV APP_VERSION=${VERSION}
 EXPOSE 8080

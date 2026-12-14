@@ -2,7 +2,9 @@ name: CI
 
 on:
   push:
+    branches: ["**"] # tags: release.yml calls this workflow
   pull_request:
+  workflow_call:
 
 permissions:
   contents: read
@@ -31,6 +33,8 @@ jobs:
           docker run --rm --network host --user 0 -v "$PWD/api:/app" -w /app \
             -e TEST_DATABASE_URL=postgresql://ci:ci@localhost:5432/finances \
             finances-api sh ci-test.sh
+      - name: Use the image, and start it again on its own database
+        run: bash .github/older-version.sh finances-api=finances-api -- finances-api=finances-api
 
   reports-image:
     runs-on: ubuntu-latest

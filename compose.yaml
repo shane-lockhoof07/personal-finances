@@ -1,10 +1,11 @@
 # The whole app on one machine: Postgres, the API and the web front end.
 #
 #   cp .env.example .env       # two database passwords and FIN_MASTER_KEYS
-#   docker compose up --build
+#   docker compose up -d
 #   docker compose exec api python cli.py create-user --username you --role admin
 #   open http://localhost:8080/finances/
 #
+# Runs the published images; add --build to build this checkout instead.
 # For a demo on generated data with nothing to set up, use compose.demo.yaml.
 name: personal-finances
 
@@ -23,6 +24,7 @@ services:
       retries: 20
 
   api:
+    image: ghcr.io/shane-lockhoof07/finances-api:${FINANCES_VERSION:-latest}
     build:
       context: ./api
       target: api
@@ -47,6 +49,7 @@ services:
       postgres: { condition: service_healthy }
 
   web:
+    image: ghcr.io/shane-lockhoof07/finances-web:${FINANCES_VERSION:-latest}
     build: ./web
     read_only: true
     tmpfs: [/tmp]
@@ -57,6 +60,7 @@ services:
   # The monthly email report, on demand:
   #   docker compose run --rm reports python report_job.py --force
   reports:
+    image: ghcr.io/shane-lockhoof07/finances-reports:${FINANCES_VERSION:-latest}
     build:
       context: ./api
       target: reports

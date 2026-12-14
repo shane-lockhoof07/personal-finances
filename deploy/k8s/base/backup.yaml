@@ -1,5 +1,7 @@
 # Nightly database dump to the finances-files volume, in _db/. Keeps the
-# newest 14. Custom format; restore into an empty database with
+# newest 14. A Job made from this with BACKUP_TAG=pre-v1.2.0 writes
+# finances-pre-v1.2.0-<time>.dump instead (the newest 5 stay), so a dump made
+# before an update never replaces a nightly one. Custom format; restore into an empty database with
 #   pg_restore --no-owner --no-privileges -U finances -d finances <file>
 apiVersion: batch/v1
 kind: CronJob
@@ -47,7 +49,13 @@ spec:
                   # The whole volume is mounted, not a subPath: Kubernetes
                   # would create a subPath directory owned by root.
                   mkdir -p /files/_db
-                  out="/files/_db/finances-$(date +%Y-%m-%d).dump"
+                  tag="${BACKUP_TAG:-}"
+                  case "$tag" in
+                    "") out="/files/_db/finances-$(date +%Y-%m-%d).dump" ;;
+                    *[!A-Za-z0-9.-]*) echo "bad BACKUP_TAG" >&2; exit 1 ;;
+                    pre-?*) out="/files/_db/finances-$tag-$(date +%Y%m%dT%H%M%S).dump" ;;
+                    *) echo "bad BACKUP_TAG" >&2; exit 1 ;;
+                  esac
                   # pg_dump wants a plain postgresql:// URL; drop any +driver suffix.
                   url=$(printf '%s' "$DATABASE_URL" | sed -E 's#^postgres(ql)?\+[a-z0-9]+://#postgresql://#')
                   # A new pod's network policy takes a moment to apply, and
@@ -67,7 +75,12 @@ spec:
                   pg_dump -Fc -f "$out.tmp" "$url"
                   pg_restore --list "$out.tmp" >/dev/null
                   mv "$out.tmp" "$out"
-                  ls -1t /files/_db/finances-*.dump | tail -n +15 | xargs -r rm -f
+                  # Each kind has its own count.
+                  if [ -n "$tag" ]; then
+                    ls -1t /files/_db/finances-pre-*.dump | tail -n +6 | xargs -r rm -f
+                  else
+                    ls -1t /files/_db/finances-[0-9]*.dump | tail -n +15 | xargs -r rm -f
+                  fi
                   ls -l /files/_db
               volumeMounts:
                 - { name: files, mountPath: /files }

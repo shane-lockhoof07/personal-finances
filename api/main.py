@@ -37,6 +37,7 @@ from routers import (
     spending,
     simplefin_admin,
     transactions,
+    updates_admin,
 )
 from scripts import db
 from security import logscrub
@@ -92,7 +93,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="Finances API",
-    version="2.1.0",
+    version=config.settings.version,
     lifespan=lifespan,
     docs_url=None,
     redoc_url=None,
@@ -126,6 +127,7 @@ async def csrf_and_headers(request: Request, call_next):
 ROUTER_MODULES = (
     auth, ai_admin, backup, balance_sheet, budget, categories, fifty_thirty_twenty, income, investments,
     money_schedule, money_transfers, net_worth, rent, reports, retirement, settings, spending, simplefin_admin, transactions,
+    updates_admin,
 )
 for module in ROUTER_MODULES:
     app.include_router(module.router)

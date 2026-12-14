@@ -30,7 +30,7 @@ spec:
             seccompProfile: { type: RuntimeDefault }
           containers:
             - name: report
-              image: localhost:32000/finances-reports:latest
+              image: ghcr.io/shane-lockhoof07/finances-reports:latest
               imagePullPolicy: Always
               securityContext:
                 allowPrivilegeEscalation: false
