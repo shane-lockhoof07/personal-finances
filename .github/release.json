@@ -1,0 +1,9 @@
+{
+  "images": [
+    { "name": "finances-api", "context": "api", "target": "api", "check": ["printenv", "APP_VERSION"] },
+    { "name": "finances-reports", "context": "api", "target": "reports", "check": ["printenv", "APP_VERSION"] },
+    { "name": "finances-web", "context": "web", "check": ["printenv", "APP_VERSION"] }
+  ],
+  "manual_steps": ["deploy/k8s/base", "deploy/k8s/secrets.example.yaml"],
+  "schema": ["api/migrations", "api/scripts/schema.py"]
+}

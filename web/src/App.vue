@@ -61,7 +61,7 @@
 
       <template #append>
         <div class="text-center text-caption text-medium-emphasis py-1">
-          v{{ version }}
+          {{ version }}
         </div>
         <v-list nav density="compact" color="#50C878">
           <v-list-item
@@ -90,7 +90,8 @@ import { useRoute, useRouter } from 'vue-router';
 import { useBreakpoints } from './composables/useBreakpoints';
 import { useAuth } from './composables/useAuth';
 import { onApiEvent } from './api/requests';
-import { version } from "../package.json";
+// The release this page was built for.
+const version = import.meta.env.VITE_APP_VERSION || "dev";
 
 const { isMobile, isDesktop } = useBreakpoints();
 const { isLoggedIn, logout, displayName, role } = useAuth();

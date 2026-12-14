@@ -7,6 +7,7 @@
       <v-tab v-if="isAdmin" value="users">Users</v-tab>
       <v-tab v-if="isAdmin" value="ai">AI</v-tab>
       <v-tab v-if="isAdmin" value="linked">Linked accounts</v-tab>
+      <v-tab v-if="isAdmin" value="update">Updates</v-tab>
     </v-tabs>
 
     <!-- Save All bar — presets tab only -->
@@ -264,6 +265,12 @@
 
       <v-window-item v-if="isAdmin" value="linked">
         <LinkedAccounts />
+      </v-window-item>
+
+      <v-window-item v-if="isAdmin" value="update">
+        <v-container fluid>
+          <UpdatePanel />
+        </v-container>
       </v-window-item>
 
       <v-window-item v-if="isAdmin" value="backup">
@@ -562,6 +569,7 @@ import InvestmentHistoryDialog from "@/components/InvestmentHistoryDialog.vue";
 import UserAdmin from "@/components/UserAdmin.vue";
 import AiSettings from "@/components/AiSettings.vue";
 import LinkedAccounts from "@/components/LinkedAccounts.vue";
+import UpdatePanel from "@/components/UpdatePanel.vue";
 
 export default {
   name: "Settings",
@@ -571,6 +579,7 @@ export default {
     UserAdmin,
     AiSettings,
     LinkedAccounts,
+    UpdatePanel,
   },
   setup() {
     const { username, displayName, role, isAdmin, logout, loadMe } = useAuth();

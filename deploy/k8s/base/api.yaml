@@ -36,7 +36,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: api
-          image: localhost:32000/finances-api:latest
+          image: ghcr.io/shane-lockhoof07/finances-api:latest
           imagePullPolicy: Always
           ports:
             - { containerPort: 8000, name: http }
@@ -44,6 +44,10 @@ spec:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities: { drop: ["ALL"] }
+          # FINANCES_UPDATER_URL and FINANCES_UPDATER_TOKEN, for the Update
+          # button (github.com/shane-lockhoof07/updater). Optional.
+          envFrom:
+            - secretRef: { name: finances-updater, optional: true }
           env:
             - name: DATABASE_URL
               valueFrom:

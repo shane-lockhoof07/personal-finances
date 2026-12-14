@@ -22,18 +22,38 @@ patches:
 
 1. Create the Secrets: copy `k8s/secrets.example.yaml`, fill it in, apply it.
    (Encrypt it if you keep it in git, e.g. with sops.)
-2. Build, push and apply, on the node, with a local registry at
-   `localhost:32000`:
+2. Install a release (nothing is built; the images come from ghcr.io):
    ```bash
-   deploy/k8s-update.sh --overlay ../my-overlay
+   git checkout v1.0.0
+   deploy/k8s-update.sh --version v1.0.0 --overlay ../my-overlay
    ```
 3. Create the first admin:
    ```bash
    kubectl exec -it -n finances-app deploy/api -- python cli.py create-user --username you --role admin
    ```
 
-Later deploys: the same `k8s-update.sh` command; `--only api` to rebuild one
-part, `--skip-build` to apply manifests only.
+Later, `deploy/k8s-update.sh --overlay ../my-overlay` applies changes to the
+manifests or your overlay and keeps the version that runs.
+
+### Update
+
+With [app-updater](https://github.com/shane-lockhoof07/updater) in the cluster,
+use the button in Settings > Updates. It needs Secret `finances-updater` with
+`FINANCES_UPDATER_URL` and `FINANCES_UPDATER_TOKEN`, and in your overlay a
+NetworkPolicy that lets the `api` pod reach it. List the Deployments `api` and
+`web`, the CronJob `monthly-report`, and `db-backup` as `backup_cronjob`.
+
+By hand:
+
+```bash
+kubectl -n finances-app create job --from=cronjob/db-backup before-update   # wait for it
+git fetch --tags && git checkout v1.1.0
+deploy/k8s-update.sh --version v1.1.0 --overlay ../my-overlay
+```
+
+Set `FINANCES_UPDATE_COMMAND` on the API to your own command (`{version}` is
+filled in) and the Updates tab shows it when a release can't be installed with
+the button.
 
 ### Storage
 
@@ -61,7 +81,8 @@ address and port.
 
 Settings > Backup & Restore schedules dumps into `backups/` and keeps the
 newest N. Independently of the app, the `db-backup` CronJob dumps nightly
-into `_db/` (03:40 UTC unless an overlay sets `timeZone`) and keeps 14, so
+into `_db/` (03:40 UTC unless an overlay sets `timeZone`) and keeps 14 (plus
+the 5 newest made before updates), so
 there is a backup even when the API is down or the in-app schedule is off.
 A dump is `pg_dump -Fc`; restore it in the app (Settings > Backup &
 Restore > Restore), or by hand:

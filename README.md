@@ -40,7 +40,7 @@ A demo on generated data (a two-person household, two years of history),
 nothing to set up:
 
 ```bash
-docker compose -f compose.demo.yaml up --build
+docker compose -f compose.demo.yaml up
 # http://localhost:8080/finances/   (the sign-in page lists the demo accounts)
 ```
 
@@ -48,13 +48,33 @@ The whole app, with its own Postgres:
 
 ```bash
 cp .env.example .env            # two database passwords, FIN_MASTER_KEYS
-docker compose up --build
+docker compose up -d            # add --build to run this checkout instead of a release
 docker compose exec api python cli.py create-user --username you --role admin
 # http://localhost:8080/finances/
 ```
 
 Then add the others under Settings > Users, and (optionally) an AI provider
 under Settings > AI.
+
+### Update
+
+Each [release](https://github.com/shane-lockhoof07/personal-finances/releases) comes as three
+images for PCs and ARM boards: `finances-api`, `finances-web` and `finances-reports`, always
+used at the same version.
+
+Settings > Updates (admins) shows the version that runs. With an
+[app-updater](https://github.com/shane-lockhoof07/updater) set up (Kubernetes), it also shows
+whether there is a newer one, with a button to install it: it dumps the database first and puts
+the old version back if the new one isn't healthy. The button needs `FINANCES_UPDATER_URL` and
+`FINANCES_UPDATER_TOKEN` (Secret `finances-updater`).
+
+By hand, save a backup first (Settings > Backup & Restore), then:
+
+- Docker Compose: `git pull`, set `FINANCES_VERSION` in `.env`, `docker compose up -d`.
+- Kubernetes: see [deploy/README.md](deploy/README.md#update).
+
+The version before also runs on a database the new one has changed, so you can go back one
+release.
 
 ### Linked cards (optional)
 

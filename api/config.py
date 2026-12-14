@@ -90,6 +90,13 @@ class Settings:
     demo: bool = field(default_factory=lambda: _bool("DEMO", False))
     demo_password: str = field(default_factory=lambda: os.environ.get("DEMO_PASSWORD", ""))
 
+    # --- Versions and updates (updates.py) ---
+    version: str = field(default_factory=lambda: os.environ.get("APP_VERSION", "dev"))  # set in the image
+    updater_url: str = field(default_factory=lambda: os.environ.get("FINANCES_UPDATER_URL", ""))
+    updater_token: str = field(default_factory=lambda: os.environ.get("FINANCES_UPDATER_TOKEN", ""))
+    # How this install is updated by hand; {version} is filled in.
+    update_command: str = field(default_factory=lambda: os.environ.get("FINANCES_UPDATE_COMMAND", ""))
+
     # Only for local development against the Vite dev server.
     cors_origins: list[str] = field(
         default_factory=lambda: [

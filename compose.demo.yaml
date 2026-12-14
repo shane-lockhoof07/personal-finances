@@ -1,7 +1,7 @@
 # A demo on generated data: a two-person household, two years of history.
 # Nothing to configure; the data resets when the API restarts and nightly.
 #
-#   docker compose -f compose.demo.yaml up --build
+#   docker compose -f compose.demo.yaml up
 #   open http://localhost:8080/finances/   (the sign-in page lists the accounts)
 name: personal-finances-demo
 
@@ -20,6 +20,7 @@ services:
       retries: 20
 
   api:
+    image: ghcr.io/shane-lockhoof07/finances-api:${FINANCES_VERSION:-latest}
     build:
       context: ./api
       target: api
@@ -39,6 +40,7 @@ services:
       postgres: { condition: service_healthy }
 
   web:
+    image: ghcr.io/shane-lockhoof07/finances-web:${FINANCES_VERSION:-latest}
     build: ./web
     read_only: true
     tmpfs: [/tmp]

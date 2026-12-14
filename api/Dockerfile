@@ -49,6 +49,9 @@ ADD --chmod=644 --checksum=sha256:bf4a223524e40b77c304bec67e1222cf551f14880cf42c
 RUN chmod 755 /app/vendor
 COPY . .
 USER 65532
+# Last, so that a new version reuses every layer above.
+ARG VERSION=dev
+ENV APP_VERSION=${VERSION}
 CMD ["python", "report_job.py"]
 
 # ---- the API (default target) ----
@@ -59,6 +62,9 @@ COPY . .
 # imports folder and the backup folder are volumes in Kubernetes.
 USER 65532
 EXPOSE 8000
+# Last, so that a new version reuses every layer above.
+ARG VERSION=dev
+ENV APP_VERSION=${VERSION}
 HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=4)" || exit 1
 # No --proxy-headers: the client address comes from exactly FORWARDED_HOPS
