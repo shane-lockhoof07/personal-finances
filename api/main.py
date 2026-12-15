@@ -33,6 +33,7 @@ from routers import (
     rent,
     reports,
     retirement,
+    rules,
     settings,
     spending,
     simplefin_admin,
@@ -126,7 +127,7 @@ async def csrf_and_headers(request: Request, call_next):
 
 ROUTER_MODULES = (
     auth, ai_admin, backup, balance_sheet, budget, categories, fifty_thirty_twenty, income, investments,
-    money_schedule, money_transfers, net_worth, rent, reports, retirement, settings, spending, simplefin_admin, transactions,
+    money_schedule, money_transfers, net_worth, rent, reports, retirement, rules, settings, spending, simplefin_admin, transactions,
     updates_admin,
 )
 for module in ROUTER_MODULES:

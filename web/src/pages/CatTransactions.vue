@@ -2,6 +2,11 @@
   <v-tabs v-model="tab" bg-color="#ccccccff" height="56">
     <v-tab value="new">Categorize New</v-tab>
     <v-tab value="categorized">Categorized</v-tab>
+    <v-tab value="rules">
+      Rules
+      <v-badge v-if="ruleSuggestionCount" :content="ruleSuggestionCount" color="primary" inline
+               :aria-label="`${ruleSuggestionCount} suggested rules`"></v-badge>
+    </v-tab>
     <v-tab v-if="canEdit" value="upload">Upload Transactions</v-tab>
   </v-tabs>
   <v-window v-model="tab">
@@ -43,7 +48,9 @@
             </v-col>
         </v-row>
         <v-row>
-            Please categorize the following transaction:
+            <v-col cols="12" class="pb-0">
+                Please categorize the following transaction:
+            </v-col>
         </v-row>
         <v-row justify="center">
             <v-col cols="12" md="10" lg="10">
@@ -114,16 +121,19 @@
             </v-col>
         </v-row>
         <v-row>
+            <!-- Two to a row on a phone: one per row put most categories
+                 several screens below the transaction. -->
             <v-col v-for="category in orderedCategories"
                    :key="category"
-                   cols="12"
-                   sm="6"
+                   cols="6"
+                   sm="4"
                    md="3">
                 <v-btn
-                    size="x-large"
+                    :size="isMobile ? 'large' : 'x-large'"
                     rounded="xl"
                     block
-                    :min-height="isMobile ? '56px' : undefined"
+                    :class="{ 'text-capitalize': isMobile }"
+                    :min-height="isMobile ? '52px' : undefined"
                     :disabled="!canEdit"
                     @click="updateCategory(category)"
                 >
@@ -131,10 +141,19 @@
                 </v-btn>
             </v-col>
         </v-row>
+        <v-row v-if="canEdit && currentTransaction" justify="center">
+            <v-col cols="12" class="text-center">
+                <v-btn variant="text" prepend-icon="mdi-flash-auto" @click="ruleForCurrent">
+                    Make a rule for this vendor
+                </v-btn>
+            </v-col>
+        </v-row>
     </v-container>
     <v-container fluid v-if="redoTransactions && !newTransactions">
         <v-row>
-            The following transaction could not be parsed, please fill out the relevant information for this transaction.
+            <v-col cols="12" class="pb-0">
+                The following transaction could not be parsed, please fill out the relevant information for this transaction.
+            </v-col>
         </v-row>
         <v-row justify="center">
             <v-col cols="12" md="10" lg="10">
@@ -144,7 +163,7 @@
                             <v-table>
                                 <tbody>
                                     <tr>
-                                        <td v-for="(item, idx) in currentTransaction" :key="idx" style="font-size: 24px;">{{item}}</td>
+                                        <td v-for="(item, idx) in currentTransaction" :key="idx" class="text-body-1 text-md-h5">{{item}}</td>
                                     </tr>
                                 </tbody>
                             </v-table>
@@ -258,6 +277,8 @@
                   <v-select
                     :items="orderedCategories"
                     :model-value="item.category"
+                    :prepend-inner-icon="item.category_rule_id ? 'mdi-flash-auto' : undefined"
+                    :title="item.category_rule_id ? 'Set by a rule' : undefined"
                     @update:model-value="(val) => saveCategory(item, val)"
                     density="compact"
                     hide-details
@@ -269,6 +290,18 @@
           </v-col>
         </v-row>
       </v-container>
+    </v-window-item>
+
+    <v-window-item value="rules">
+      <CategoryRules
+          ref="rules"
+          :categories="orderedCategories"
+          :card-families="cardFamilies"
+          :can-edit="canEdit"
+          @categorized="getNewTransactions"
+          @suggestions="(n) => (ruleSuggestionCount = n)"
+          @notify="showNotification"
+      />
     </v-window-item>
 
     <v-window-item value="upload">
@@ -366,6 +399,14 @@
       </template>
   </v-snackbar>
 
+  <CategoryRuleDialog
+      v-model="ruleDialog"
+      :rule="ruleDialogRule"
+      :categories="orderedCategories"
+      :card-families="cardFamilies"
+      @saved="onRuleSaved"
+  />
+
   <PresetEditDialog
       v-model="presetDialog"
       :preset-keys="presetDialogKeys"
@@ -379,6 +420,13 @@ import ApiRequests from "@/api/requests";
 import { useAuth } from "@/composables/useAuth";
 import { useBreakpoints } from "@/composables/useBreakpoints";
 import PresetEditDialog from "@/components/PresetEditDialog.vue";
+import CategoryRules from "@/components/CategoryRules.vue";
+import CategoryRuleDialog from "@/components/CategoryRuleDialog.vue";
+import { patternFor } from "@/composables/categoryRules";
+
+// Card families a rule can be limited to (scripts/card_family.py), besides
+// any the ledger shows.
+const KNOWN_CARD_FAMILIES = ["amex", "bilt", "capital_one", "citi", "discover", "wells_fargo"];
 
 // Maps the human-readable card labels (from the cards.owned preset) to the
 // canonical card_type the upload endpoint expects.
@@ -397,6 +445,8 @@ const CARD_LABEL_TO_TYPE = {
 export default {
     components: {
         PresetEditDialog,
+        CategoryRules,
+        CategoryRuleDialog,
     },
     setup() {
         const { isMobile, isDesktop } = useBreakpoints();
@@ -414,6 +464,10 @@ export default {
             scanning: false,
             suggestNote: "",
             tab: 'new',
+            // Rules tab
+            ruleSuggestionCount: 0,
+            ruleDialog: false,
+            ruleDialogRule: null,
             // Upload Transactions tab
             selectedFile: null,
             selectedCard: null,
@@ -496,6 +550,14 @@ export default {
             return null;
         },
 
+        cardFamilies() {
+            const seen = new Set(KNOWN_CARD_FAMILIES);
+            [...this.uncategorizedTransactions, ...this.allCategorizedTransactions].forEach(t => {
+                if (t && t.card_family) seen.add(t.card_family);
+            });
+            return [...seen].sort();
+        },
+
         cardFamilyOptions() {
             const seen = new Map();
             this.allCategorizedTransactions.forEach(t => {
@@ -546,6 +608,9 @@ export default {
         tab(newTab) {
             if (newTab === 'categorized') {
                 this.getAllCategorizedTransactions();
+            } else if (newTab === 'rules' && this.$refs.rules) {
+                // Categorizing since the last visit can change the suggestions.
+                this.$refs.rules.refresh();
             }
         },
         // Clear a selected card name if it no longer belongs to the chosen family.
@@ -566,9 +631,42 @@ export default {
         this.sortedCategories();
         this.getNewTransactions();
         this.loadCardPresets();
+        this.loadRuleSuggestionCount();
     },
 
     methods: {
+        async loadRuleSuggestionCount() {
+            if (!this.canEdit) return;
+            try {
+                const { data } = await ApiRequests.getRuleSuggestions();
+                this.ruleSuggestionCount = (data.suggestions || []).length;
+            } catch {
+                this.ruleSuggestionCount = 0;
+            }
+        },
+
+        // "Make a rule for this vendor": the vendor text without store numbers,
+        // and the category suggested for it, if any.
+        ruleForCurrent() {
+            const t = this.currentTransaction;
+            if (!t) return;
+            this.ruleDialogRule = {
+                pattern: patternFor(t.vendor),
+                category: this.bestSuggestion ? this.bestSuggestion.category : null,
+            };
+            this.ruleDialog = true;
+        },
+
+        async onRuleSaved(data) {
+            const n = data.applied || 0;
+            this.showNotification(n
+                ? `Rule created: categorized ${n} transaction${n === 1 ? "" : "s"}.`
+                : "Rule created.");
+            if (n || data.recategorized) await this.getNewTransactions();
+            if (this.$refs.rules) this.$refs.rules.refresh();
+            this.loadRuleSuggestionCount();
+        },
+
         suggestionLabel(s) {
             const source = { history: "same vendor as before", fast: "fast model", strong: "overnight model" }[s.source] || s.source;
             const confidence = s.confidence != null ? `, ${Math.round(s.confidence * 100)}% sure` : "";
@@ -579,7 +677,9 @@ export default {
             this.suggesting = true;
             try {
                 const { data } = await ApiRequests.suggestCategories();
-                const parts = [`${data.history} from history`];
+                const parts = [];
+                if (data.rules) parts.push(`${data.rules} categorized by rules`);
+                parts.push(`${data.history} from history`);
                 if (data.model) parts.push(`${data.model} from the model`);
                 if (data.error === "over_limit") parts.push("monthly AI limit reached");
                 else if (data.error) parts.push(`model unavailable (${data.error})`);
@@ -724,6 +824,7 @@ export default {
                         this.newTransactions = false;
                         this.completedAll = true; 
                     }
+                    this.loadRuleSuggestionCount();
                 }
             } catch (e) {
                 console.log("Failed to update category", e);
