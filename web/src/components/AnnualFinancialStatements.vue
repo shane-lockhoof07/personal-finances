@@ -362,6 +362,7 @@
 </template>
 
 <script>
+import { shortMoney } from '@/composables/chartFormat';
 import ApiRequests from "@/api/requests";
 
 export default {
@@ -510,12 +511,7 @@ export default {
     },
     formatCurrency(value) {
       if (value === null || value === undefined) return "-";
-      return new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD",
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-      }).format(value);
+      return shortMoney(value);
     },
     buildAnnualData(item) {
       const annualData = [];

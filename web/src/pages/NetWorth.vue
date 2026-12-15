@@ -17,7 +17,7 @@
     </v-col>
   </v-row>
   <v-container fluid>
-    <v-window v-model="tab" class="pa-0">
+    <v-window v-model="tab" :touch="false" class="pa-0">
       <v-window-item value="net_worth">
         <v-row>
           <v-col cols="12">
@@ -69,7 +69,7 @@
           </v-col>
         </v-row>
         <v-row>
-          <v-col cols="12" sm="6" md="4" xl="2">
+          <v-col cols="6" sm="6" md="4" xl="2">
             <v-text-field
               label="Amount"
               v-model="amount"
@@ -78,23 +78,23 @@
               prefix="$"
             />
           </v-col>
-          <v-col cols="12" sm="6" md="4" xl="2">
+          <v-col cols="6" sm="6" md="4" xl="2">
             <v-autocomplete label="Type" v-model="type" :items="types">
             </v-autocomplete>
           </v-col>
-          <v-col cols="12" sm="6" md="4" xl="2">
-            <v-autocomplete label="Month" v-model="month" :items="months">
+          <v-col cols="4" sm="4" md="4" xl="2">
+            <v-autocomplete label="Month" v-model="month" :items="monthItems">
             </v-autocomplete>
           </v-col>
-          <v-col cols="12" sm="6" md="4" xl="2">
+          <v-col cols="4" sm="4" md="4" xl="2">
             <v-autocomplete label="Year" v-model="year" :items="years">
             </v-autocomplete>
           </v-col>
-          <v-col cols="12" sm="6" md="4" xl="2">
+          <v-col cols="4" sm="4" md="4" xl="2">
             <!-- Searchable, prefilled with previously used names, but free
                  text is accepted so a new account can be added inline. -->
             <v-combobox
-              label="Account (optional)"
+              label="Account"
               v-model="account"
               :items="accountOptions"
               :loading="accountsLoading"
@@ -103,7 +103,7 @@
               hint="Leave blank for Unidentified"
             ></v-combobox>
           </v-col>
-          <v-col cols="12" sm="6" md="4" xl="2" class="d-flex align-center">
+          <v-col cols="12" sm="12" md="4" xl="2" class="d-flex align-center">
             <v-btn
               block
               size="large"
@@ -276,6 +276,10 @@ export default {
   },
 
   computed: {
+    // Three letters on a phone, where the month shares a row with two fields.
+    monthItems() {
+      return this.months.map((m) => ({ title: this.isMobile ? m.slice(0, 3) : m, value: m }));
+    },
     netWorthPresetKeys() {
       return ['general.yearRangeStart', 'colors.netWorthStacked'];
     },

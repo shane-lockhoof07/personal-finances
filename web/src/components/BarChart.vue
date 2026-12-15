@@ -18,6 +18,7 @@
   import VChart from 'vue-echarts'
   import { useBreakpoints } from '@/composables/useBreakpoints'
   import { compactMoney, responsiveLegend } from '@/composables/chartFormat'
+  import { createTapGate, tapHint } from '@/composables/tapToOpen'
 
   export default {
     name: 'BarChartComponent',
@@ -78,36 +79,20 @@
     },
     data() {
       return {
-        chartKey: 0 // Used to force re-render when data changes
+        chartKey: 0, // Used to force re-render when data changes
+        tapGate: createTapGate()
       }
     },
     methods: {
       onChartClick(params) {
-        console.log('VChart @click fired!', params)
-
-        // Only handle if clickable prop is true
-        if (!this.clickable) {
-          console.log('Chart not clickable, ignoring')
-          return
-        }
-
-        this.handleChartClick(params)
-      },
-      handleChartClick(params) {
-        console.log('handleChartClick called', params)
-        if (params.componentType === 'series') {
-          console.log('Series clicked, dataIndex:', params.dataIndex)
-          const categoryValue = this.data[params.dataIndex][this.categoryField]
-          const spending = this.data[params.dataIndex][this.valueFields[0]]
-          const budget = this.data[params.dataIndex][this.valueFields[1]]
-
-          console.log('Emitting bar-click:', { category: categoryValue, spending, budget })
-          this.$emit('bar-click', {
-            category: categoryValue,
-            spending: spending,
-            budget: budget
-          })
-        }
+        if (!this.clickable || params.componentType !== 'series') return
+        if (!this.tapGate(params.dataIndex)) return
+        const row = this.data[params.dataIndex]
+        this.$emit('bar-click', {
+          category: row[this.categoryField],
+          spending: row[this.valueFields[0]],
+          budget: row[this.valueFields[1]]
+        })
       }
     },
     computed: {
@@ -128,7 +113,7 @@
           }
         });
         
-        const self = this
+        const clickable = this.clickable
 
         return {
           tooltip: {
@@ -139,7 +124,7 @@
             textStyle: {
               fontSize: this.isMobile ? 12 : 14
             },
-            formatter: function(params) {
+            formatter: (params) => {
               if (params.length === 0) return '';
 
               let result = `${params[0].name}<br/>`;
@@ -154,16 +139,9 @@
 
                 result += `${param.seriesName}: ${formattedValue}<br/>`;
               });
-              return result;
+              return result + (clickable ? tapHint() : '');
             }
           },
-          // Add click handling in chart options
-          ...(this.clickable ? {
-            onclick: function(params) {
-              console.log('onclick fired', params)
-              self.handleChartClick(params)
-            }
-          } : {}),
           legend: responsiveLegend(this.isMobile, {
             data: this.valueFields.map((field, index) => this.seriesNames[index] || field),
             textStyle: {

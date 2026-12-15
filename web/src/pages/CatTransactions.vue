@@ -9,7 +9,7 @@
     </v-tab>
     <v-tab v-if="canEdit" value="upload">Upload Transactions</v-tab>
   </v-tabs>
-  <v-window v-model="tab">
+  <v-window v-model="tab" :touch="false">
     <v-window-item value="new">
     <v-row v-if="error">
         <v-col>
@@ -26,15 +26,19 @@
         </v-col>
     </v-row>
     <v-container fluid v-if="canEdit">
-        <v-row class="ga-2 px-3 pt-2" align="center">
-            <v-btn variant="tonal" prepend-icon="mdi-auto-fix" :loading="suggesting" @click="suggest">
-                Suggest categories
+        <!-- Two equal buttons side by side on a phone (they wrapped onto
+             uneven rows of their own), their usual size on wider screens. -->
+        <div class="tool-buttons">
+            <v-btn variant="tonal" prepend-icon="mdi-auto-fix" :loading="suggesting"
+                   :size="isMobile ? 'small' : 'default'" @click="suggest">
+                {{ isMobile ? 'Suggest' : 'Suggest categories' }}
             </v-btn>
-            <v-btn variant="tonal" prepend-icon="mdi-folder-sync-outline" :loading="scanning" @click="scan">
-                Scan imports folder
+            <v-btn variant="tonal" prepend-icon="mdi-folder-sync-outline" :loading="scanning"
+                   :size="isMobile ? 'small' : 'default'" @click="scan">
+                {{ isMobile ? 'Scan imports' : 'Scan imports folder' }}
             </v-btn>
-            <span v-if="suggestNote" class="text-caption text-medium-emphasis">{{ suggestNote }}</span>
-        </v-row>
+            <span v-if="suggestNote" class="text-caption text-medium-emphasis suggest-note">{{ suggestNote }}</span>
+        </div>
     </v-container>
     <v-container fluid v-if="newTransactions">
         <v-row v-if="loadingTransactions">
@@ -120,20 +124,20 @@
                 </div>
             </v-col>
         </v-row>
-        <v-row>
-            <!-- Two to a row on a phone: one per row put most categories
+        <v-row class="cat-row">
+            <!-- Three to a row on a phone: one per row put most categories
                  several screens below the transaction. -->
             <v-col v-for="category in orderedCategories"
                    :key="category"
-                   cols="6"
-                   sm="4"
-                   md="3">
+                   cols="4"
+                   md="3"
+                   class="cat-col">
                 <v-btn
-                    :size="isMobile ? 'large' : 'x-large'"
+                    :size="isMobile ? 'default' : 'x-large'"
                     rounded="xl"
                     block
-                    :class="{ 'text-capitalize': isMobile }"
-                    :min-height="isMobile ? '52px' : undefined"
+                    :class="{ 'text-capitalize cat-btn-phone': isMobile }"
+                    :min-height="isMobile ? '48px' : undefined"
                     :disabled="!canEdit"
                     @click="updateCategory(category)"
                 >
@@ -169,26 +173,26 @@
                             </v-table>
                         </v-row>
                         <v-row>
-                            <v-col cols="12" md="3">
+                            <v-col cols="6" md="3">
                                 <v-text-field
                                     label="Date (DD-MM-YYYY)"
                                     v-model="misformattedDate"
                                 ></v-text-field>
                             </v-col>
-                            <v-col cols="12" md="3">
+                            <v-col cols="6" md="3">
                                 <v-text-field
                                     label="Amount"
                                     v-model="misformattedAmount"
                                 ></v-text-field>
                             </v-col>  
-                            <v-col cols="12" md="3">
+                            <v-col cols="6" md="3">
                                 <v-autocomplete
                                     label="Category"
                                     v-model="misformattedCat"
                                     :items="orderedCategories"
                                 ></v-autocomplete>
                             </v-col>  
-                            <v-col cols="12" md="3">
+                            <v-col cols="6" md="3">
                                 <v-text-field
                                     label="Vendor"
                                     v-model="misformattedVendor"
@@ -222,23 +226,23 @@
     <v-window-item value="categorized">
       <v-container fluid>
         <v-row>
-          <v-col cols="12" sm="6" md="3">
+          <v-col cols="6" md="3">
             <v-autocomplete
-              label="Select a Specific Month"
+              label="Month"
               v-model="selectedMonth"
               :items="months"
               clearable
             ></v-autocomplete>
           </v-col>
-          <v-col cols="12" sm="6" md="3">
+          <v-col cols="6" md="3">
             <v-autocomplete
-              label="Select a Specific Year"
+              label="Year"
               v-model="selectedYear"
               :items="years"
               clearable
             ></v-autocomplete>
           </v-col>
-          <v-col cols="12" sm="6" md="3">
+          <v-col cols="6" md="3">
             <v-autocomplete
               label="Card Family"
               v-model="selectedCardFamily"
@@ -246,7 +250,7 @@
               clearable
             ></v-autocomplete>
           </v-col>
-          <v-col cols="12" sm="6" md="3">
+          <v-col cols="6" md="3">
             <v-autocomplete
               label="Card Name"
               v-model="selectedCardName"
@@ -1025,6 +1029,35 @@ export default {
 </script>
 
 <style scoped>
+.tool-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 0 0;
+}
+
+@media (max-width: 599px) {
+    .cat-row {
+        margin: 0 -4px;
+    }
+    .cat-col {
+        padding: 4px !important;
+    }
+    .cat-btn-phone {
+        font-size: 0.8125rem;
+        padding: 0 6px !important;
+    }
+    .tool-buttons {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        padding: 4px 0 0;
+    }
+    .tool-buttons .suggest-note {
+        grid-column: 1 / -1;
+    }
+}
+
 .transaction-card-mobile {
     padding: 8px 0;
 }

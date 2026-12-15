@@ -6,6 +6,7 @@
 
 <script>
 import * as echarts from 'echarts';
+import { compactMoney, fullMoney, shortMoney } from '@/composables/chartFormat';
 
 export default {
   name: 'NetWorthBarChart',
@@ -49,7 +50,7 @@ export default {
       this.narrow = this.isNarrow();
       this.updateChart();
     },
-    // A phone-width chart drops the in-bar values (12 stacked labels collide).
+    // A phone-width chart gets smaller axis text and a tighter grid.
     isNarrow() {
       return this.$refs.chart.clientWidth < 560;
     },
@@ -70,6 +71,23 @@ export default {
       const savings = this.netWorthData.map(item => item.savings);
       const investments = this.netWorthData.map(item => item.investments);
       const totals = this.netWorthData.map(item => item.savings + item.investments);
+
+      // In-bar values run vertically, so they fit a phone's narrow bars; a
+      // segment shorter than its label (about 46px of plot) shows none.
+      const plotHeight = Math.max(this.$refs.chart.clientHeight - 150, 100);
+      const minLabelled = (Math.max(...totals, 1) * 46) / plotHeight;
+      const segmentLabel = {
+        show: true,
+        position: 'inside',
+        rotate: 90,
+        formatter: (params) => {
+          const value = typeof params.value === 'object' ? params.value.value : params.value;
+          return value >= minLabelled ? shortMoney(value) : '';
+        },
+        color: '#1e1e1e',
+        fontSize: this.narrow ? 10 : 11,
+        fontWeight: 'bold'
+      };
 
       const option = {
         title: {
@@ -94,11 +112,11 @@ export default {
             params.forEach(param => {
               const value = typeof param.value === 'object' ? param.value.value : param.value;
               const colorSpan = `<span style="display:inline-block;margin-right:5px;border-radius:50%;width:10px;height:10px;background-color:${param.color};"></span>`;
-              tooltip += `<div style="padding: 3px 0">${colorSpan}${param.seriesName}: $${value.toLocaleString()}</div>`;
+              tooltip += `<div style="padding: 3px 0">${colorSpan}${param.seriesName}: ${fullMoney(value)}</div>`;
               totalValue += value;
             });
 
-            tooltip += `<div style="font-weight: bold; margin-top: 5px; padding-top: 5px; border-top: 1px solid #666;">Total: $${totalValue.toLocaleString()}</div>`;
+            tooltip += `<div style="font-weight: bold; margin-top: 5px; padding-top: 5px; border-top: 1px solid #666;">Total: ${fullMoney(totalValue)}</div>`;
 
             return tooltip;
           },
@@ -150,9 +168,7 @@ export default {
           axisLabel: {
             color: '#FFFFFF',
             fontSize: this.narrow ? 10 : 12,
-            formatter: (value) => {
-              return '$' + (value / 1000).toFixed(0) + 'k';
-            }
+            formatter: compactMoney
           },
           axisLine: {
             lineStyle: {
@@ -177,20 +193,7 @@ export default {
             emphasis: {
               focus: 'series'
             },
-            label: {
-              show: !this.narrow,
-              position: 'inside',
-              formatter: (params) => {
-                // Only show label if value is large enough to fit text
-                if (params.value > 5000) {
-                  return '$' + (params.value / 1000).toFixed(0) + 'k';
-                }
-                return '';
-              },
-              color: '#1e1e1e',
-              fontSize: 11,
-              fontWeight: 'bold'
-            }
+            label: segmentLabel
           },
           {
             name: 'Savings',
@@ -206,20 +209,7 @@ export default {
             emphasis: {
               focus: 'series'
             },
-            label: {
-              show: !this.narrow,
-              position: 'inside',
-              formatter: (params) => {
-                // Show savings value label if large enough to fit
-                if (params.data.value > 3000) {
-                  return '$' + (params.data.value / 1000).toFixed(0) + 'k';
-                }
-                return '';
-              },
-              color: '#1e1e1e',
-              fontSize: 11,
-              fontWeight: 'bold'
-            }
+            label: segmentLabel
           }
         ]
       };

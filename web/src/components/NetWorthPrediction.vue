@@ -3,7 +3,7 @@
     <v-col cols="12">
         <v-card elevation="16" class="mb-6">
         <v-card-title class="d-flex align-center">
-            <span>Investment Growth Prediction (40 Years)</span>
+            <span class="text-subtitle-1 text-sm-h6">Investment Growth Prediction (40 Years)</span>
             <v-spacer></v-spacer>
             <v-tooltip text="Edit preset defaults" location="top">
               <template v-slot:activator="{ props }">
@@ -19,10 +19,10 @@
         </v-card-title>
         <v-card-text>
             <v-row>
-            <v-col cols="12" md="4" lg="4">
+            <v-col cols="6" md="4">
                 <v-text-field
                 v-model="monthlyContribution"
-                label="Monthly Contribution ($)"
+                label="Monthly"
                 type="number"
                 prefix="$"
                 append-inner-icon="mdi-pencil"
@@ -31,17 +31,17 @@
                 @click:append-inner="openPresetDialog(['prediction.monthlyContribution'], 'Edit Monthly Contribution Default')"
                 ></v-text-field>
             </v-col>
-            <v-col cols="12" md="4" lg="4">
+            <v-col cols="6" md="4">
                 <v-text-field
                 v-model="currentInvestments"
-                label="Current Investment Value ($)"
+                label="Invested now"
                 type="number"
                 prefix="$"
                 :rules="[val => !!val || 'Required', val => !isNaN(val) || 'Must be a number']"
                 @update:model-value="recalculate "
                 ></v-text-field>
             </v-col>
-            <v-col cols="12" md="4" lg="4">
+            <v-col cols="6" md="4">
                 <v-text-field
                 v-model="endYear"
                 label="End Year"
@@ -65,12 +65,13 @@
                 title="Investment Growth Projection"
                 xAxisName="Year"
                 yAxisName="Value ($)"
-                :formatYAxis="formatCurrencyForAxis"
+                :formatYAxis="shortMoney"
+                :formatTooltip="fullMoney"
                 />
             </v-col>
             <v-col cols="12" lg="4">
                 <v-card variant="outlined" class="pa-4">
-                <div class="text-h6 mb-4">Projection Summary</div>
+                <div class="text-subtitle-1 text-sm-h6 mb-3">Projection Summary</div>
                 <template v-if="summaryValues.length > 0">
                     <v-row v-for="(rate, index) in returnRates" :key="index" class="mb-1">
                     <v-col cols="7">
@@ -80,12 +81,12 @@
                         </div>
                     </v-col>
                     <v-col cols="5" class="text-right font-weight-bold">
-                        ${{ formatCurrency(summaryValues[index]) }}
+                        {{ shortMoney(summaryValues[index]) }}
                     </v-col>
                     </v-row>
                     <v-divider class="my-3"></v-divider>
                     <div class="text-caption mt-2">
-                    Based on ${{ formatCurrency(currentInvestments) }} initial investment with ${{ formatCurrency(monthlyContribution) }} monthly contributions.
+                    Based on {{ shortMoney(currentInvestments) }} initial investment with {{ shortMoney(monthlyContribution) }} monthly contributions.
                     </div>
                 </template>
                 <div v-else class="text-body-2">
@@ -105,7 +106,7 @@
     <v-col cols="12">
         <v-card elevation="16">
         <v-card-title class="d-flex align-center">
-            <span>Combined Investment &amp; Stock Value Projection ({{ annualStockGrowth }}% Annual Growth)</span>
+            <span class="text-subtitle-1 text-sm-h6">Investment &amp; Stock Projection ({{ annualStockGrowth }}% Annual Growth)</span>
             <v-spacer></v-spacer>
             <v-tooltip text="Edit preset defaults" location="top">
               <template v-slot:activator="{ props }">
@@ -121,50 +122,47 @@
         </v-card-title>
         <v-card-text>
             <!-- Per-Company Stock Inputs -->
-            <v-row v-for="company in companies" :key="company" class="mb-4">
-                <v-col cols="12">
-                    <div class="pa-4">
-                        <div class="text-h6 mb-3">{{ company }}</div>
-                        <v-row>
-                            <v-col cols="12" md="3">
+            <!-- The companies side by side, their fields two to a row on desktop:
+                 one company per row (four wide rows each) was most of a phone screen. -->
+            <v-row class="mb-2">
+                <v-col v-for="company in companies" :key="company" cols="6">
+                    <div class="pa-1 pa-sm-2">
+                        <div class="text-subtitle-1 text-sm-h6 font-weight-bold mb-2">{{ company }}</div>
+                        <v-row dense>
+                            <v-col cols="12" md="6">
                                 <v-text-field
                                     v-model="companyStockData[company].sharesCount"
-                                    label="Number of Shares"
+                                    label="Shares"
                                     type="number"
                                     :rules="[val => !isNaN(val) || 'Must be a number']"
                                     @update:model-value="recalculate"
-                                    :hint="`Total possible: ${getCompanyTotalShares(company)}`"
+                                    :hint="`of ${formatNumber(getCompanyTotalShares(company))}`"
                                     persistent-hint
                                 ></v-text-field>
                             </v-col>
-                            <v-col cols="12" md="3">
+                            <v-col cols="12" md="6">
                                 <v-text-field
                                     v-model="companyStockData[company].shareValueAtIPO"
-                                    label="Expected Share Value at IPO ($)"
+                                    label="IPO share price"
                                     type="number"
                                     prefix="$"
                                     :rules="[val => !isNaN(val) || 'Must be a number']"
                                     @update:model-value="recalculate"
                                 ></v-text-field>
                             </v-col>
-                            <v-col cols="12" md="3">
+                            <v-col cols="12" md="6">
                                 <v-text-field
                                     v-model="companyStockData[company].ipoYear"
-                                    label="Expected IPO Year"
+                                    label="IPO year"
                                     type="number"
                                     :rules="[val => !isNaN(val) || 'Must be a number']"
                                     @update:model-value="recalculate"
                                 ></v-text-field>
                             </v-col>
-                            <v-col cols="12" md="3">
-                                <div class="mt-2 d-flex flex-column">
-                                    <div class="d-flex align-center mb-1">
-                                        <div class="text-subtitle-1 font-weight-bold mr-2">Vested:</div>
-                                        <div class="text-subtitle-1 font-weight-bold">{{ formatNumber(getCompanyVestedShares(company)) }}</div>
-                                    </div>
-                                    <div class="text-caption">
-                                        As of {{ new Date().toLocaleDateString() }}
-                                    </div>
+                            <v-col cols="12" md="6">
+                                <div class="mt-1 d-flex flex-column">
+                                    <div class="text-body-1 font-weight-bold">Vested: {{ formatNumber(getCompanyVestedShares(company)) }}</div>
+                                    <div class="text-caption">As of {{ new Date().toLocaleDateString() }}</div>
                                 </div>
                             </v-col>
                         </v-row>
@@ -186,26 +184,27 @@
                 title="Combined Investment & Stock Growth (7% Annual Return)"
                 xAxisName="Year"
                 yAxisName="Value ($)"
-                :formatYAxis="formatCurrencyForAxis"
+                :formatYAxis="shortMoney"
+                :formatTooltip="fullMoney"
                 />
                 <p v-else>No stock data available. Please check your inputs.</p>
             </v-col>
             <v-col cols="12" lg="4">
                 <v-card variant="outlined" class="pa-4">
-                <div class="text-h6 mb-4">Projected Stock Values</div>
+                <div class="text-subtitle-1 text-sm-h6 mb-3">Projected Stock Values</div>
                 <template v-if="stockSummaryValues.length > 0">
                     <v-row v-for="(value, index) in stockSummaryValues" :key="index" class="mb-2">
-                    <v-col cols="4">
+                    <v-col cols="5" class="text-no-wrap">
                         <div class="d-flex align-center">
                         <div class="mr-2" :style="`width: 12px; height: 12px; border-radius: 50%; background-color: ${stockChartColors[index]}`"></div>
-                        <span>{{ stockValueMultipliers[index] * 100 }}% of IPO value</span>
+                        <span>{{ stockValueMultipliers[index] * 100 }}% of IPO</span>
                         </div>
                     </v-col>
                     <v-col cols="4" class="text-right font-weight-bold">
-                        ${{ formatCurrency(value.total) }}
+                        {{ shortMoney(value.total) }}
                     </v-col>
-                    <v-col cols="4" class="text-right font-weight-bold">
-                        + ${{ formatCurrency(value.stockAdded) }}
+                    <v-col cols="3" class="text-right font-weight-bold">
+                        +{{ shortMoney(value.stockAdded) }}
                     </v-col>
                     </v-row>
                 </template>
@@ -229,6 +228,7 @@
 </template>
 
   <script>
+  import { shortMoney, fullMoney } from '@/composables/chartFormat';
   import ApiRequests from '@/api/requests';
   import BaseLineChart from '@/components/BaseLineChart.vue';
   import PresetEditDialog from '@/components/PresetEditDialog.vue';
@@ -364,6 +364,8 @@
       }
     },
     methods: {
+      shortMoney,
+      fullMoney,
       async loadPresets() {
         // Seed projection defaults from saved settings; fall back to the
         // literals in data() if the request fails.

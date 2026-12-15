@@ -51,7 +51,7 @@
     :indeterminate="bigMoneyLoading"
     color="#FFFFFF"
   ></v-progress-linear>
-  <v-window v-model="tab">
+  <v-window v-model="tab" :touch="false">
     <v-window-item value="income">
       <v-container fluid>
         <v-row>
@@ -65,7 +65,7 @@
                   :disabled="bigMoneyLoading"
                 >
                   <v-row align="center">
-                    <v-col cols="12" sm="12" md="4">
+                    <v-col cols="6" md="4">
                       <v-text-field
                         label="Income Amount"
                         v-model="newIncome"
@@ -81,7 +81,7 @@
                       >
                       </v-text-field>
                     </v-col>
-                    <v-col cols="12" sm="12" md="4">
+                    <v-col cols="6" md="4">
                       <v-autocomplete
                         label="Month"
                         v-model="newMonth"
@@ -335,6 +335,7 @@
 </template>
 
 <script>
+import { shortMoney } from '@/composables/chartFormat';
 import ApiRequests from "@/api/requests";
 import ReactiveBarChart from "@/components/ReactiveBarChart.vue";
 import Rent from "@/components/Rent.vue";
@@ -710,12 +711,8 @@ export default {
     },
 
     formatCurrency(value) {
-      return new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD",
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-      }).format(value);
+      if (value === null || value === undefined) return "-";
+      return shortMoney(value);
     },
 
     showError(message) {

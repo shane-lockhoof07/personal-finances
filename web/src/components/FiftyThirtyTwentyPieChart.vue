@@ -12,6 +12,7 @@
 
 <script>
 import * as echarts from "echarts";
+import { shortMoney } from "@/composables/chartFormat";
 
 export default {
   name: "FiftyThirtyTwentyPieChart",
@@ -228,16 +229,13 @@ export default {
           // Same y-down convention as the sector angles (see toRad).
           const lx = cx + Math.cos(midRad) * labelR;
           const ly = cy + Math.sin(midRad) * labelR;
-          const dollars = slice.value.toLocaleString(undefined, {
-            minimumFractionDigits: 0,
-            maximumFractionDigits: 0,
-          });
+          const dollars = shortMoney(slice.value);
           graphics.push({
             type: "text",
             x: lx,
             y: ly,
             style: {
-              text: `${slice.name}\n$${dollars} (${truePct.toFixed(1)}%)`,
+              text: `${slice.name}\n${dollars} (${truePct.toFixed(1)}%)`,
               textAlign: "center",
               textVerticalAlign: "middle",
               fill: "#FFFFFF",

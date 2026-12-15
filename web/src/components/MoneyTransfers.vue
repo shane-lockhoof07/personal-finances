@@ -36,7 +36,7 @@
           :disabled="loading"
         >
           <v-row align="center">
-            <v-col cols="12" sm="6" md="2">
+            <v-col cols="6" md="2">
               <v-text-field
                 label="Amount"
                 v-model="transfer"
@@ -52,7 +52,7 @@
               >
               </v-text-field>
             </v-col>
-            <v-col cols="12" sm="6" md="2">
+            <v-col cols="6" md="2">
               <v-autocomplete
                 label="Month"
                 v-model="month"
@@ -64,7 +64,7 @@
               >
               </v-autocomplete>
             </v-col>
-            <v-col cols="12" sm="6" md="2">
+            <v-col cols="6" md="2">
               <v-autocomplete
                 label="Year"
                 v-model="addYear"
@@ -76,7 +76,7 @@
               >
               </v-autocomplete>
             </v-col>
-            <v-col cols="12" sm="6" md="2">
+            <v-col cols="6" md="2">
               <v-autocomplete
                 label="Type"
                 v-model="type"
@@ -127,7 +127,7 @@
       </v-card-title>
       <v-card-text>
         <v-row>
-          <v-col cols="12" sm="6" md="4">
+          <v-col cols="6" md="4">
             <v-autocomplete
               label="Month"
               :model-value="selectedMonth"
@@ -139,7 +139,7 @@
             >
             </v-autocomplete>
           </v-col>
-          <v-col cols="12" sm="6" md="4">
+          <v-col cols="6" md="4">
             <v-autocomplete
               label="Year"
               :model-value="selectedYear"
@@ -366,6 +366,7 @@
 </template>
 
 <script>
+import { shortMoney } from '@/composables/chartFormat';
 import ApiRequests from "@/api/requests";
 import PresetEditDialog from "@/components/PresetEditDialog.vue";
 
@@ -656,12 +657,8 @@ export default {
     },
 
     formatCurrency(value) {
-      return new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD",
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-      }).format(value);
+      if (value === null || value === undefined) return "-";
+      return shortMoney(value);
     },
 
     showError(message) {

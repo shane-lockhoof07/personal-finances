@@ -76,6 +76,7 @@
 </template>
 
 <script>
+import { shortMoney } from '@/composables/chartFormat';
 import ApiRequests from "@/api/requests";
 import StackedBarChart from "./IncomeStackedBarChart.vue";
 import PresetEditDialog from "@/components/PresetEditDialog.vue";
@@ -187,12 +188,8 @@ export default {
     },
 
     formatCurrency(value) {
-      return new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD",
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-      }).format(value);
+      if (value === null || value === undefined) return "-";
+      return shortMoney(value);
     },
   },
 };

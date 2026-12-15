@@ -112,10 +112,10 @@
             >
               <template v-if="key !== 'row'">
                 <p v-if="item[key].pmt > monthlyContribution" class="no-border">
-                  {{ item[key].text }}
+                  {{ coastText(item[key]) }}
                 </p>
                 <p v-else class="border">
-                  {{ item[key].text }}
+                  {{ coastText(item[key]) }}
                 </p>
               </template>
               <template v-else>
@@ -137,6 +137,7 @@
 </template>
 
 <script>
+import { shortMoney } from '@/composables/chartFormat';
 import ApiRequests from "@/api/requests";
 import BaseLineChart from "@/components/BaseLineChart.vue";
 import PresetEditDialog from "@/components/PresetEditDialog.vue";
@@ -385,9 +386,15 @@ export default {
       }).format(Math.round(value));
     },
 
+    // "$1.19k/mo → $270k": the monthly payment, then the nest egg it builds.
+    // An older server sends only its own text.
+    coastText(cell) {
+      if (cell.pv === undefined) return cell.text;
+      return `${shortMoney(cell.pmt)}/mo → ${shortMoney(cell.pv)}`;
+    },
+
     formatCurrencyForAxis(value) {
-      const formattedValue = this.formatCurrency(value);
-      return "$" + formattedValue;
+      return shortMoney(value);
     },
 
     shouldShowPrefix(assumption) {

@@ -31,6 +31,8 @@
   } from "echarts/components";
   import { CanvasRenderer } from "echarts/renderers";
   import VChart from "vue-echarts";
+  import { createTapGate, tapHint } from "@/composables/tapToOpen";
+  import { compactMoney } from "@/composables/chartFormat";
   
   // Register necessary ECharts components
   use([
@@ -124,7 +126,8 @@
       return {
         chartKey: 0, // Used to force chart re-rendering
         errorMessage: "",
-        hoveredIndex: -1
+        hoveredIndex: -1,
+        tapGate: createTapGate()
       };
     },
     computed: {
@@ -244,7 +247,7 @@
               paramArray.forEach(param => {
                 result += `${param.seriesName}: ${this.formatCurrency(param.value)}<br>`;
               });
-              return result;
+              return result + tapHint();
             }
           },
           legend: {
@@ -305,6 +308,7 @@
       handleChartClick(params) {
         // Only respond to clicks on the data points
         if (params.componentType === "series") {
+          if (!this.tapGate(`${params.seriesIndex}:${params.dataIndex}`)) return;
           const index = params.dataIndex;
           const seriesIndex = params.seriesIndex;
           const itemData = this.processedData[index];
@@ -334,15 +338,7 @@
       },
       
       formatShortCurrency(value) {
-        // Format large numbers with K, M, B suffixes
-        if (value >= 1000000000) {
-          return "$" + (value / 1000000000).toFixed(1) + "B";
-        } else if (value >= 1000000) {
-          return "$" + (value / 1000000).toFixed(1) + "M";
-        } else if (value >= 1000) {
-          return "$" + (value / 1000).toFixed(1) + "K";
-        }
-        return "$" + value;
+        return compactMoney(value);
       },
       
       // Helper function to darken a color for hover effects

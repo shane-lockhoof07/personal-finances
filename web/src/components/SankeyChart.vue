@@ -6,6 +6,7 @@
 
 <script>
 import * as echarts from 'echarts';
+import { shortMoney } from '@/composables/chartFormat';
 
 // The card surface and the text inks of the dark theme.
 const SURFACE = '#212121';
@@ -260,7 +261,7 @@ export default {
               formatter: (params) => {
                 const pct = share(params.value);
                 const tail = narrow || !pct ? '' : `  {pct|${pct}}`;
-                return `{name|${params.name}}\n{value|${money(params.value)}}${tail}`;
+                return `{name|${params.name}}\n{value|${shortMoney(params.value)}}${tail}`;
               },
               rich: {
                 name: { color: MUTED, fontSize: narrow ? 10 : 12, lineHeight: narrow ? 14 : 16, ...ring },

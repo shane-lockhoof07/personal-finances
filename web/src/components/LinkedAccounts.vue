@@ -60,7 +60,7 @@
                 :hint="`Also places scheduled backups and the overnight AI pass. Default: ${settings.defaults.timezone}`"
                 persistent-hint></v-autocomplete>
             </v-col>
-            <v-col cols="12" md="3">
+            <v-col cols="6" md="3">
               <v-text-field v-model="schedule.time" type="time" label="Daily fetch" density="compact"
                 variant="outlined" :hint="`Default: ${defaultSyncTime}`" persistent-hint></v-text-field>
             </v-col>

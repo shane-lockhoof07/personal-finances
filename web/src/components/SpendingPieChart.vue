@@ -6,6 +6,7 @@
 
 <script>
 import * as echarts from "echarts";
+import { fullMoney, shortMoney } from "@/composables/chartFormat";
 
 export default {
   name: "SpendingPieChart",
@@ -135,8 +136,8 @@ export default {
           formatter: (params) => {
             return `
               <div style="font-weight: bold; margin-bottom: 5px;">${params.name}</div>
-              <div>Spent: $${params.value.toLocaleString()}</div>
-              <div>Budget: $${params.data.budget.toLocaleString()}</div>
+              <div>Spent: ${fullMoney(params.value)}</div>
+              <div>Budget: ${fullMoney(params.data.budget)}</div>
               <div>Percentage: ${params.percent}%</div>
             `;
           },
@@ -153,8 +154,8 @@ export default {
             center: this.narrow ? ["50%", "54%"] : ["50%", "50%"],
             data: pieData,
             avoidLabelOverlap: true,
-            // Small slices' labels would stack on each other in a narrow ring.
-            labelLayout: this.narrow ? { hideOverlap: true } : undefined,
+            // Small slices' labels would stack on each other.
+            labelLayout: { hideOverlap: true },
             emphasis: {
               itemStyle: {
                 shadowBlur: 10,
@@ -165,13 +166,18 @@ export default {
             label: {
               show: true,
               position: "outside",
-              distanceToLabelLine: this.narrow ? 4 : 10,
-              ...(this.narrow ? { alignTo: "edge", edgeDistance: 4 } : {}),
+              distanceToLabelLine: this.narrow ? 4 : 8,
+              // Labels line up at the chart's sides and grow inward, so a
+              // long name can no longer run off the card.
+              alignTo: "edge",
+              edgeDistance: this.narrow ? 4 : 12,
               formatter: (params) => {
-                const spent = params.value.toLocaleString();
-                const budget = params.data.budget.toLocaleString();
-                if (this.narrow) return `{name|${params.name}}\n{spent|$${spent}}`;
-                return `{name|${params.name}}\n{spent|Spent: $${spent}}\n{budget|Budget: $${budget}}`;
+                const max = this.narrow ? 12 : 18;
+                const name = params.name.length > max ? `${params.name.slice(0, max - 1)}…` : params.name;
+                const spent = shortMoney(params.value);
+                const budget = shortMoney(params.data.budget);
+                if (this.narrow) return `{name|${name}}\n{spent|${spent}}`;
+                return `{name|${name}}\n{spent|${spent} of ${budget}}`;
               },
               rich: {
                 name: {

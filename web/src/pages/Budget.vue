@@ -9,13 +9,13 @@
         color="#FFFFFF"
     ></v-progress-linear>
     <v-container fluid>
-        <v-window v-model="tab">
+        <v-window v-model="tab" :touch="false">
             <v-window-item value="budget">
                 <v-row>
                     <v-col cols="12" md="6">
                         <v-card class="mb-6" variant="flat">
                             <v-card-title class="d-flex justify-space-between align-center">
-                                <span>Monthly Budget: ${{ formatCurrency(totalBudget) }}</span>
+                                <span>Monthly Budget: {{ shortMoney(totalBudget) }}</span>
                                 <div>
                                     <v-tooltip text="Edit chart presets" location="top">
                                         <template v-slot:activator="{ props }">
@@ -69,62 +69,50 @@
                                 class="mb-3"
                                 ></v-text-field>
 
-                                <!-- Mobile: Card-based layout -->
+                                <!-- Phone: a grid of small tiles, two to a row (a card per
+                                     item, with its own button row, was ~170px each). -->
                                 <div v-if="isMobile">
                                     <v-progress-linear v-if="budgetLoading" indeterminate></v-progress-linear>
                                     <div v-else-if="filteredBudget.length === 0" class="text-center pa-4 text-grey">
                                         No budget found. Add an expense to get started.
                                     </div>
-                                    <v-card
-                                        v-else
-                                        v-for="item in filteredBudget"
-                                        :key="item.key"
-                                        class="mb-3"
-                                        elevation="2"
-                                    >
-                                        <v-card-text>
-                                            <v-row align="center">
-                                                <v-col cols="2">
-                                                    <v-chip
-                                                        :color="getCategoryColor(item.key)"
-                                                        small
-                                                    ></v-chip>
-                                                </v-col>
-                                                <v-col cols="10">
-                                                    <div class="text-h6">{{ item.key }}</div>
-                                                    <div v-if="item.item_type" class="text-caption text-grey">{{ item.item_type }}</div>
-                                                    <div class="text-subtitle-1 text-primary">
-                                                        ${{ formatCurrency(item.value) }}
-                                                        <span class="text-caption text-grey">({{ calculatePercentage(item.value) }}%)</span>
+                                    <v-row v-else dense>
+                                        <v-col
+                                            v-for="item in filteredBudget"
+                                            :key="item.key"
+                                            cols="6"
+                                        >
+                                            <div class="budget-tile" :style="{ borderLeftColor: getCategoryColor(item.key) }">
+                                                <div class="text-body-2 font-weight-medium text-truncate">{{ item.key }}</div>
+                                                <div class="text-caption text-medium-emphasis text-truncate">
+                                                    {{ item.item_type || '&nbsp;' }}
+                                                </div>
+                                                <div class="d-flex align-center">
+                                                    <div class="flex-grow-1" style="min-width: 0">
+                                                        <div class="text-body-1 font-weight-bold">{{ shortMoney(item.value) }}</div>
+                                                        <div class="text-caption text-medium-emphasis">{{ calculatePercentage(item.value) }}%</div>
                                                     </div>
-                                                </v-col>
-                                            </v-row>
-                                            <v-row class="mt-2">
-                                                <v-col cols="6">
                                                     <v-btn
-                                                        color="primary"
-                                                        variant="outlined"
-                                                        block
+                                                        class="tile-btn"
+                                                        icon="mdi-pencil"
+                                                        variant="text"
+                                                        size="small"
+                                                        :aria-label="`Edit ${item.key}`"
                                                         @click="editItem(item)"
-                                                    >
-                                                        <v-icon left>mdi-pencil</v-icon>
-                                                        Edit
-                                                    </v-btn>
-                                                </v-col>
-                                                <v-col cols="6">
+                                                    ></v-btn>
                                                     <v-btn
+                                                        class="tile-btn"
+                                                        icon="mdi-delete"
+                                                        variant="text"
+                                                        size="small"
                                                         color="error"
-                                                        variant="outlined"
-                                                        block
+                                                        :aria-label="`Delete ${item.key}`"
                                                         @click="deleteItem(item)"
-                                                    >
-                                                        <v-icon left>mdi-delete</v-icon>
-                                                        Delete
-                                                    </v-btn>
-                                                </v-col>
-                                            </v-row>
-                                        </v-card-text>
-                                    </v-card>
+                                                    ></v-btn>
+                                                </div>
+                                            </div>
+                                        </v-col>
+                                    </v-row>
                                 </div>
 
                                 <!-- Desktop: Table layout -->
@@ -144,17 +132,13 @@
                                     hide-default-header
                                 >
                                     <template v-slot:item.value="{ item }">
-                                    ${{ formatCurrency(item.value) }}
+                                    {{ shortMoney(item.value) }}
                                     </template>
                                     <template v-slot:item.percentage="{ item }">
                                     {{ calculatePercentage(item.value) }}%
                                     </template>
                                     <template v-slot:item.category_color="{ item }">
-                                    <v-chip
-                                        :color="getCategoryColor(item.key)"
-                                        small
-                                        class="ml-0 mr-2"
-                                    ></v-chip>
+                                    <span class="budget-swatch" :style="{ background: getCategoryColor(item.key) }"></span>
                                     </template>
                                     <template v-slot:item.actions="{ item }">
                                     <v-tooltip bottom>
@@ -200,10 +184,7 @@
         >
             <v-card v-if="selectedBudget" align="center">
                 <v-card-title class="headline">
-                    <v-chip
-                    :color="getCategoryColor(selectedBudget.key)"
-                    class="mr-2"
-                    ></v-chip>
+                    <span class="budget-swatch mr-2" :style="{ background: getCategoryColor(selectedBudget.key) }"></span>
                     {{ selectedBudget.key }} Details
                 </v-card-title>
                 <v-card-text>
@@ -395,6 +376,7 @@
 
 <script>
 import ApiRequests from "@/api/requests";
+import { shortMoney } from "@/composables/chartFormat";
 import PieChart from '@/components/PieChart.vue';
 import MoneySchedule from "@/components/MoneySchedule.vue";
 import PresetEditDialog from "@/components/PresetEditDialog.vue";
@@ -607,6 +589,7 @@ export default {
     },
 
     methods: {
+        shortMoney,
         async loadPresets() {
             // Seed budget threshold and category palette from saved settings;
             // fall back to the literals in data() if the request fails.
@@ -957,6 +940,31 @@ font-weight: 700;
 
 .headline {
 border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+}
+
+.budget-swatch {
+display: inline-block;
+width: 16px;
+height: 16px;
+border-radius: 50%;
+vertical-align: middle;
+}
+
+.budget-tile {
+border-left: 6px solid;
+border-radius: 6px;
+background: rgba(255, 255, 255, 0.06);
+padding: 6px 2px 4px 8px;
+height: 100%;
+}
+
+/* The app keeps phone buttons at least 44px; two of those beside the amount
+   leave a 170px tile no room for it, so these two are 36px. */
+.budget-tile .tile-btn.v-btn--icon {
+min-width: 36px !important;
+min-height: 36px !important;
+width: 36px;
+height: 36px;
 }
 
 .v-data-table ::v-deep .v-data-table__wrapper {

@@ -153,6 +153,12 @@ const onDrawerChange = (value) => {
     min-width: 44px !important;
   }
 
+  /* ...but a full-width (block) button still fills its column: the rule
+     above outranked Vuetify's own min-width: 100%. */
+  .v-btn.v-btn--block {
+    min-width: 100% !important;
+  }
+
   /* Increase list item height for better touch targets */
   .v-list-item {
     min-height: 48px !important;
@@ -217,9 +223,56 @@ const onDrawerChange = (value) => {
     padding-right: 12px;
   }
 
-  /* Improve table cell padding on mobile for card views */
-  .v-table .v-table__wrapper tbody td {
-    padding: 12px 16px !important;
+  /* Compact tables: Vuetify's 16px side padding and 14px+ text made most
+     tables wider than a phone, so they scrolled sideways. */
+  .v-table .v-table__wrapper > table > tbody > tr > td,
+  .v-table .v-table__wrapper > table > thead > tr > th,
+  .v-table .v-table__wrapper > table > tfoot > tr > td {
+    padding: 6px 8px !important;
+    font-size: 0.8125rem;
+    height: auto !important;
+    min-height: 36px;
+  }
+
+  /* Smaller headings and titles, so they fit on one or two lines. */
+  .v-card-title {
+    font-size: 1.05rem !important;
+    padding: 10px 12px !important;
+  }
+  h1, .text-h4 {
+    font-size: 1.5rem !important;
+    line-height: 1.25 !important;
+  }
+  h2, .text-h5 {
+    font-size: 1.2rem !important;
+    line-height: 1.3 !important;
+  }
+  h3, .text-h6 {
+    font-size: 1.05rem !important;
+    line-height: 1.35 !important;
+  }
+
+  /* Buttons and tabs: Vuetify's wide uppercase letter-spacing made labels
+     wrap or push neighbours onto a new row. */
+  .v-btn {
+    letter-spacing: 0.02em !important;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .v-tab {
+    letter-spacing: 0.02em !important;
+    font-size: 0.8125rem !important;
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+  }
+
+  /* Field labels and hints a little smaller (the input text itself stays
+     16px: iOS zooms the page into any smaller field when it is tapped). */
+  .v-field-label {
+    font-size: 0.875rem;
+  }
+  .v-messages {
+    font-size: 0.7rem;
   }
 }
 

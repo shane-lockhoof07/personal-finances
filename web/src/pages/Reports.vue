@@ -8,9 +8,9 @@
           </v-card-title>
           <v-card-text>
             <v-row justify="center" align="center">
-              <v-col cols="12" md="3">
+              <v-col cols="6" md="3">
                 <v-autocomplete
-                  label="Select Month"
+                  label="Month"
                   v-model="selectedMonth"
                   :items="months"
                   outlined
@@ -18,9 +18,9 @@
                 >
                 </v-autocomplete>
               </v-col>
-              <v-col cols="12" md="3">
+              <v-col cols="6" md="3">
                 <v-autocomplete
-                  label="Select Year"
+                  label="Year"
                   v-model="selectedYear"
                   :items="years"
                   outlined
@@ -128,16 +128,12 @@
                   <h3 class="text-h6">
                     <template v-if="reportData.coast_fire.coast_fire_year">
                       Coast Fire Projected:
-                      {{ reportData.coast_fire.coast_fire_year }} for ${{
-                        reportData.coast_fire.annual_spending.toLocaleString()
-                      }}
+                      {{ reportData.coast_fire.coast_fire_year }} for {{ shortMoney(reportData.coast_fire.annual_spending) }}
                       in today's dollars
                     </template>
                     <template v-else>
                       Coast Fire: Not achievable by 2060 with current
-                      investments (need ${{
-                        reportData.coast_fire.nest_egg_needed.toLocaleString()
-                      }})
+                      investments (need {{ shortMoney(reportData.coast_fire.nest_egg_needed) }})
                     </template>
                   </h3>
                 </v-col>
@@ -181,16 +177,16 @@
                           {{ toProperCase(cat.category) }}
                         </td>
                         <td class="text-right">
-                          ${{ cat.spent.toLocaleString() }}
+                          {{ shortMoney(cat.spent) }}
                         </td>
                         <td class="text-right">
-                          ${{ cat.budget.toLocaleString() }}
+                          {{ shortMoney(cat.budget) }}
                         </td>
                         <td class="text-right">
-                          ${{ cat.monthly_to_budget.toLocaleString() }}
+                          {{ shortMoney(cat.monthly_to_budget) }}
                         </td>
                         <td class="text-right">
-                          ${{ cat.annual_remaining.toLocaleString() }}
+                          {{ shortMoney(cat.annual_remaining) }}
                         </td>
                       </tr>
                     </tbody>
@@ -231,7 +227,7 @@
                           >
                             <td class="text-left">{{ trans.vendor }}</td>
                             <td class="text-right">
-                              ${{ Math.abs(trans.amount).toLocaleString() }}
+                              {{ shortMoney(Math.abs(trans.amount), { cents: true }) }}
                             </td>
                           </tr>
                         </tbody>
@@ -274,7 +270,7 @@
                             :key="'inv-' + month.month + month.year"
                             class="text-right"
                           >
-                            ${{ month.investments.toLocaleString() }}
+                            {{ shortMoney(month.investments) }}
                           </td>
                         </tr>
                         <tr>
@@ -284,7 +280,7 @@
                             :key="'sav-' + month.month + month.year"
                             class="text-right"
                           >
-                            ${{ month.savings.toLocaleString() }}
+                            {{ shortMoney(month.savings) }}
                           </td>
                         </tr>
                       </tbody>
@@ -324,6 +320,7 @@ import SpendingPieChart from "@/components/SpendingPieChart.vue";
 import SankeyChart from "@/components/SankeyChart.vue";
 import NetWorthBarChart from "@/components/NetWorthBarChart.vue";
 import { useBreakpoints } from "@/composables/useBreakpoints";
+import { shortMoney } from "@/composables/chartFormat";
 
 export default {
   name: "Reports",
@@ -401,6 +398,7 @@ export default {
   },
 
   methods: {
+    shortMoney,
     initializeYears() {
       const currentYear = new Date().getFullYear();
       // Include years from 2025 to current year
