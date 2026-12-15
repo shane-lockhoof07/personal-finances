@@ -2,8 +2,8 @@
   <v-row align="center" justify="center">
     <v-col cols="12" md="12">
       <div>
-        <h2>
-          Needed in Retirment (Current Dollars):
+        <h2 class="text-h6 text-sm-h5">
+          Needed in Retirement (Current Dollars):
           {{ formatCurrencyForAxis(minCurrent) }} -
           {{ formatCurrencyForAxis(maxCurrent) }}, Needed in Retirement (2060
           Dollars): {{ formatCurrencyForAxis(minFuture) }} -
@@ -31,29 +31,31 @@
           </v-tooltip>
         </v-card-title>
         <v-card-text>
-          <v-data-table
-            :headers="assumptionsHeaders"
-            :items="assumptionsRow"
-            hide-default-footer
-            items-per-page="-1"
-            class="assumptions-table"
-          >
-            <template
+          <!-- A grid of labelled inputs, not a one-row table: the table was
+               1,160px wide, so it scrolled sideways on every screen and its
+               inputs were a few characters wide on a phone. -->
+          <v-row dense>
+            <v-col
               v-for="assumption in assumptions"
               :key="assumption.assumption"
-              v-slot:[`item.${assumption.assumption}`]
+              cols="6"
+              sm="4"
+              md="3"
+              xl="2"
             >
               <v-text-field
                 v-model="assumption.value"
+                :label="assumption.assumption"
                 variant="outlined"
                 density="compact"
                 type="number"
+                inputmode="decimal"
                 hide-details
                 @input="recalculate"
                 :prefix="shouldShowPrefix(assumption.assumption) ? '$' : ''"
               ></v-text-field>
-            </template>
-          </v-data-table>
+            </v-col>
+          </v-row>
         </v-card-text>
       </v-card>
     </v-col>
@@ -205,20 +207,6 @@ export default {
 
     // Horizontal table: each assumption name is a column header, with a single
     // row of value inputs beneath.
-    assumptionsHeaders() {
-      return this.assumptions.map((item) => ({
-        title: item.assumption,
-        key: item.assumption,
-        align: "center",
-        sortable: false,
-      }));
-    },
-
-    // A single data row; the per-column inputs are rendered via slots bound
-    // directly to the assumptions entries.
-    assumptionsRow() {
-      return [{}];
-    },
   },
 
   async mounted() {

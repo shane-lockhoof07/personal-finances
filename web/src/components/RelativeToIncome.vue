@@ -52,7 +52,7 @@
             'Money Transfers',
           ]"
           :income-names="['Disposable Income', 'Extra Income']"
-          height="500px"
+          :height="chartHeight"
           :stacked-colors="['#74b9ff', '#55efc4', '#ff7675']"
           :income-colors="['#a29bfe', '#FFD700']"
           :income-cutoff="incomeCutoff"
@@ -81,7 +81,15 @@ import StackedBarChart from "./IncomeStackedBarChart.vue";
 import PresetEditDialog from "@/components/PresetEditDialog.vue";
 import InvestmentHistoryDialog from "@/components/InvestmentHistoryDialog.vue";
 
+import { useBreakpoints } from "@/composables/useBreakpoints";
+
 export default {
+
+  setup() {
+
+    return { chartHeight: useBreakpoints().chartHeight(500, 340) };
+
+  },
   name: "FinancialOverview",
   components: {
     StackedBarChart,

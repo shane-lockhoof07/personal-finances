@@ -15,11 +15,17 @@
   <script>
   // Import ECharts and Vue ECharts
   import VChart from 'vue-echarts'
+  import { useBreakpoints } from '@/composables/useBreakpoints'
+  import { compactMoney, responsiveLegend } from '@/composables/chartFormat'
   
   export default {
     name: 'StackedBarChartComponent',
     components: {
       VChart
+    },
+    setup() {
+      const { isMobile } = useBreakpoints();
+      return { isMobile };
     },
     props: {
       data: {
@@ -185,16 +191,21 @@
               return result;
             }
           },
-          legend: {
+          legend: responsiveLegend(this.isMobile, {
             data: [...this.stackedNames, ...this.incomeNames],
             textStyle: {
-              color: this.legendTextColor
-            }
-          },
+              color: this.legendTextColor,
+              fontSize: this.isMobile ? 11 : 12
+            },
+            itemWidth: this.isMobile ? 20 : 25,
+            itemHeight: this.isMobile ? 12 : 14
+          }),
           grid: {
-            left: '3%',
-            right: '4%',
-            bottom: '3%',
+            left: this.isMobile ? 4 : 16,
+            right: this.isMobile ? 8 : 24,
+            bottom: this.isMobile ? 4 : 12,
+            // Six legend entries take two rows on a narrow desktop window.
+            top: this.isMobile ? 36 : 64,
             containLabel: true
           },
           xAxis: {
@@ -202,15 +213,15 @@
             data: categories,
             axisLabel: {
               interval: 0,
-              rotate: categories.length > 10 ? 45 : 0
+              rotate: (this.isMobile || categories.length > 10) ? 45 : 0,
+              fontSize: this.isMobile ? 10 : 12
             }
           },
           yAxis: {
             type: 'value',
             axisLabel: {
-              formatter: (value) => {
-                return '$' + value;
-              }
+              formatter: compactMoney,
+              fontSize: this.isMobile ? 10 : 12
             }
           },
           series

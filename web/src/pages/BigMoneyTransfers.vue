@@ -335,7 +335,6 @@
 </template>
 
 <script>
-import { computed } from 'vue';
 import ApiRequests from "@/api/requests";
 import ReactiveBarChart from "@/components/ReactiveBarChart.vue";
 import Rent from "@/components/Rent.vue";
@@ -354,7 +353,7 @@ export default {
   },
   setup() {
     const { isMobile, isDesktop } = useBreakpoints();
-    const chartHeight = computed(() => isMobile.value ? '350px' : '460px');
+    const chartHeight = useBreakpoints().chartHeight(460, 340);
 
     return {
       isMobile,

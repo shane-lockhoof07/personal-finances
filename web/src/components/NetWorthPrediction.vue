@@ -61,7 +61,7 @@
                 xField="year"
                 :series="chartSeries"
                 :colors="chartColors"
-                height="500px"
+                :height="chartHeight"
                 title="Investment Growth Projection"
                 xAxisName="Year"
                 yAxisName="Value ($)"
@@ -182,7 +182,7 @@
                 xField="year"
                 :series="stockChartSeries"
                 :colors="stockChartColors"
-                height="500px"
+                :height="chartHeight"
                 title="Combined Investment & Stock Growth (7% Annual Return)"
                 xAxisName="Year"
                 yAxisName="Value ($)"
@@ -233,7 +233,15 @@
   import BaseLineChart from '@/components/BaseLineChart.vue';
   import PresetEditDialog from '@/components/PresetEditDialog.vue';
 
+  import { useBreakpoints } from '@/composables/useBreakpoints';
+
   export default {
+
+    setup() {
+
+      return { chartHeight: useBreakpoints().chartHeight(500, 340) };
+
+    },
     name: 'NetWorthPrediction',
     components: {
       BaseLineChart,

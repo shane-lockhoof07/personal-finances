@@ -240,7 +240,6 @@
 </template>
 
 <script>
-import { computed } from 'vue';
 import ApiRequests from "@/api/requests";
 import BarChart from "@/components/BarChart.vue";
 import YearToDateSpending from "@/components/YearToDateSpending.vue";
@@ -258,7 +257,7 @@ export default {
   },
   setup() {
     const { isMobile, isDesktop } = useBreakpoints();
-    const chartHeight = computed(() => isMobile.value ? '350px' : '500px');
+    const chartHeight = useBreakpoints().chartHeight(500, 340);
 
     return {
       isMobile,

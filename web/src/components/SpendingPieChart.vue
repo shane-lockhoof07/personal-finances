@@ -27,6 +27,7 @@ export default {
   data() {
     return {
       chart: null,
+      narrow: false,
       // Color mapping by category name for consistency across charts
       categoryColorMap: {
         groceries: "#FF6B6B", // Red
@@ -71,10 +72,13 @@ export default {
   },
   mounted() {
     this.initChart();
-    window.addEventListener("resize", this.resizeChart);
+    // Follow the container, not the window: it also changes size when the
+    // nav drawer opens or closes, which fires no window resize.
+    this.resizeObserver = new ResizeObserver(() => this.resizeChart());
+    this.resizeObserver.observe(this.$refs.chart);
   },
   beforeUnmount() {
-    window.removeEventListener("resize", this.resizeChart);
+    if (this.resizeObserver) this.resizeObserver.disconnect();
     if (this.chart) {
       this.chart.dispose();
     }
@@ -82,11 +86,21 @@ export default {
   methods: {
     initChart() {
       this.chart = echarts.init(this.$refs.chart);
+      this.narrow = this.isNarrow();
       this.updateChart();
     },
+    // A narrow chart (a phone, or half of a small window) puts the title above
+    // the ring and shortens the labels, which otherwise truncate to "...".
+    isNarrow() {
+      return this.$refs.chart.clientWidth < 480;
+    },
     resizeChart() {
-      if (this.chart) {
-        this.chart.resize();
+      if (!this.chart) return;
+      this.chart.resize();
+      const narrow = this.isNarrow();
+      if (narrow !== this.narrow) {
+        this.narrow = narrow;
+        this.updateChart();
       }
     },
     updateChart() {
@@ -135,10 +149,12 @@ export default {
         series: [
           {
             type: "pie",
-            radius: ["28%", "52%"], // Balanced size for labels
-            center: ["50%", "50%"], // Centered since title is now inside
+            radius: this.narrow ? ["30%", "50%"] : ["28%", "52%"],
+            center: this.narrow ? ["50%", "54%"] : ["50%", "50%"],
             data: pieData,
             avoidLabelOverlap: true,
+            // Small slices' labels would stack on each other in a narrow ring.
+            labelLayout: this.narrow ? { hideOverlap: true } : undefined,
             emphasis: {
               itemStyle: {
                 shadowBlur: 10,
@@ -149,10 +165,12 @@ export default {
             label: {
               show: true,
               position: "outside",
-              distanceToLabelLine: 10,
+              distanceToLabelLine: this.narrow ? 4 : 10,
+              ...(this.narrow ? { alignTo: "edge", edgeDistance: 4 } : {}),
               formatter: (params) => {
                 const spent = params.value.toLocaleString();
                 const budget = params.data.budget.toLocaleString();
+                if (this.narrow) return `{name|${params.name}}\n{spent|$${spent}}`;
                 return `{name|${params.name}}\n{spent|Spent: $${spent}}\n{budget|Budget: $${budget}}`;
               },
               rich: {
@@ -177,8 +195,8 @@ export default {
             },
             labelLine: {
               show: true,
-              length: 20,
-              length2: 40,
+              length: this.narrow ? 10 : 20,
+              length2: this.narrow ? 12 : 40,
               smooth: 0.2,
               lineStyle: {
                 color: "#FFFFFF",
@@ -195,7 +213,7 @@ export default {
           {
             type: "text",
             left: "center",
-            top: "center",
+            top: this.narrow ? 4 : "center",
             style: {
               text: this.title,
               textAlign: "center",

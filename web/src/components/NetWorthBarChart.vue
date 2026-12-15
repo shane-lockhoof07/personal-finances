@@ -26,15 +26,19 @@ export default {
   },
   data() {
     return {
-      chart: null
+      chart: null,
+      narrow: false
     };
   },
   mounted() {
     this.initChart();
-    window.addEventListener('resize', this.resizeChart);
+    // Follow the container, not the window: it also changes size when the
+    // nav drawer opens or closes, which fires no window resize.
+    this.resizeObserver = new ResizeObserver(() => this.resizeChart());
+    this.resizeObserver.observe(this.$refs.chart);
   },
   beforeUnmount() {
-    window.removeEventListener('resize', this.resizeChart);
+    if (this.resizeObserver) this.resizeObserver.disconnect();
     if (this.chart) {
       this.chart.dispose();
     }
@@ -42,11 +46,20 @@ export default {
   methods: {
     initChart() {
       this.chart = echarts.init(this.$refs.chart);
+      this.narrow = this.isNarrow();
       this.updateChart();
     },
+    // A phone-width chart drops the in-bar values (12 stacked labels collide).
+    isNarrow() {
+      return this.$refs.chart.clientWidth < 560;
+    },
     resizeChart() {
-      if (this.chart) {
-        this.chart.resize();
+      if (!this.chart) return;
+      this.chart.resize();
+      const narrow = this.isNarrow();
+      if (narrow !== this.narrow) {
+        this.narrow = narrow;
+        this.updateChart();
       }
     },
     updateChart() {
@@ -98,15 +111,17 @@ export default {
         legend: {
           data: ['Investments', 'Savings'],
           bottom: 0,
+          itemWidth: this.narrow ? 20 : 25,
+          itemHeight: this.narrow ? 12 : 14,
           textStyle: {
             color: '#FFFFFF'
           }
         },
         grid: {
-          left: '3%',
-          right: '4%',
-          bottom: '10%',
-          top: '15%',
+          left: this.narrow ? 4 : 16,
+          right: this.narrow ? 8 : 24,
+          bottom: 32,
+          top: 56,
           containLabel: true
         },
         xAxis: {
@@ -115,7 +130,7 @@ export default {
           axisLabel: {
             color: '#FFFFFF',
             rotate: 45,
-            fontSize: 11
+            fontSize: this.narrow ? 10 : 11
           },
           axisLine: {
             lineStyle: {
@@ -125,7 +140,7 @@ export default {
         },
         yAxis: {
           type: 'value',
-          name: 'Net Worth',
+          name: this.narrow ? '' : 'Net Worth',
           nameLocation: 'middle',
           nameGap: 50,
           nameTextStyle: {
@@ -134,6 +149,7 @@ export default {
           },
           axisLabel: {
             color: '#FFFFFF',
+            fontSize: this.narrow ? 10 : 12,
             formatter: (value) => {
               return '$' + (value / 1000).toFixed(0) + 'k';
             }
@@ -162,7 +178,7 @@ export default {
               focus: 'series'
             },
             label: {
-              show: true,
+              show: !this.narrow,
               position: 'inside',
               formatter: (params) => {
                 // Only show label if value is large enough to fit text
@@ -191,7 +207,7 @@ export default {
               focus: 'series'
             },
             label: {
-              show: true,
+              show: !this.narrow,
               position: 'inside',
               formatter: (params) => {
                 // Show savings value label if large enough to fit

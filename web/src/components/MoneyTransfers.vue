@@ -119,9 +119,9 @@
 
     <!-- Transfers List Card -->
     <v-card elevation="16">
-      <v-card-title class="d-flex align-center">
+      <v-card-title class="d-flex flex-wrap align-center ga-2 pb-3">
         <span>Money Transfers for {{ selectedMonth }} {{ selectedYear }}</span>
-        <v-chip size="small" class="ml-3" variant="tonal">
+        <v-chip size="small" variant="tonal">
           {{ netMode === 'inflow' ? 'Net Inflow' : 'Net Outflow' }}
         </v-chip>
       </v-card-title>

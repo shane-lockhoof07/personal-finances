@@ -1,7 +1,9 @@
 <template>
-    <v-container>
-      <v-card>
-        <v-card-text>
+    <!-- Sits inside the Budget card: no second container/card padding, which
+         left the ring 281px wide on a 393px phone. -->
+    <v-container class="pa-0">
+      <v-card flat>
+        <v-card-text class="px-0 px-sm-4">
           <div class="chart-container">
             <canvas ref="pieChartCanvas"></canvas>
           </div>
@@ -124,8 +126,10 @@
                   padding: this.isMobile ? 10 : 20,
                   usePointStyle: true,
                   pointStyle: 'circle',
+                  // 12px stays legible on a phone (10px was below iOS's
+                  // smallest text size).
                   font: {
-                    size: this.isMobile ? 10 : 12
+                    size: 12
                   }
                 }
               }
@@ -258,7 +262,7 @@
   .chart-container {
     position: relative;
     width: 100%;
-    max-height: 300px;
+    max-height: 340px;
     margin: 0 auto;
     border: 0;
     elevation: 0;

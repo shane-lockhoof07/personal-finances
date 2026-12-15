@@ -74,7 +74,7 @@
                 :value-fields="['value']"
                 :series-names="['Rent']"
                 :colors="['#ff5d5dff']"
-                height="460px"
+                :height="chartHeight"
                 :loading="rentLoading"
                 legend-text-color="#FFFFFF"
                 sort-field="monthIndex"
@@ -145,7 +145,7 @@
                 :value-fields="['value']"
                 :series-names="['Rent']"
                 :colors="['#ff5d5dff']"
-                height="460px"
+                :height="chartHeight"
                 :loading="rentLoading"
                 legend-text-color="#FFFFFF"
                 sort-field="orderIndex"
@@ -191,7 +191,7 @@
                 :value-fields="['value']"
                 :series-names="['Rent']"
                 :colors="['#ff5d5dff']"
-                height="460px"
+                :height="chartHeight"
                 :loading="rentLoading"
                 legend-text-color="#FFFFFF"
                 sort-field="orderIndex"
@@ -289,7 +289,15 @@ import ReactiveBarChart from "@/components/ReactiveBarChart.vue";
 import PresetEditDialog from "@/components/PresetEditDialog.vue";
 import { rollingByMonth, sumByYear } from "@/composables/transferAggregations";
 
+import { useBreakpoints } from "@/composables/useBreakpoints";
+
 export default {
+
+  setup() {
+
+    return { chartHeight: useBreakpoints().chartHeight(460, 340) };
+
+  },
   props: {
     rent: {
       type: Object,

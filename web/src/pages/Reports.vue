@@ -3,7 +3,7 @@
     <v-row justify="center">
       <v-col cols="12">
         <v-card rounded="lg" elevation="16">
-          <v-card-title class="text-h4" align="center">
+          <v-card-title class="text-h5 text-sm-h4" align="center">
             Monthly Financial Report
           </v-card-title>
           <v-card-text>
@@ -49,7 +49,7 @@
     <v-row justify="center" v-if="selectedMonth && selectedYear">
       <v-col cols="12">
         <v-card rounded="lg" elevation="16" class="mt-4">
-          <v-card-title class="text-h5">
+          <v-card-title class="text-h6 text-sm-h5">
             Monthly Report for {{ selectedMonth }}, {{ selectedYear }}
           </v-card-title>
 
@@ -319,7 +319,6 @@
 </template>
 
 <script>
-import { computed } from 'vue';
 import ApiRequests from "@/api/requests";
 import SpendingPieChart from "@/components/SpendingPieChart.vue";
 import SankeyChart from "@/components/SankeyChart.vue";
@@ -335,9 +334,10 @@ export default {
   },
   setup() {
     const { isMobile, isDesktop } = useBreakpoints();
-    const sankeyChartHeight = computed(() => isMobile.value ? '500px' : '800px');
-    const pieChartHeight = computed(() => isMobile.value ? '350px' : '500px');
-    const barChartHeight = computed(() => isMobile.value ? '350px' : '450px');
+    const { chartHeight } = useBreakpoints();
+    const sankeyChartHeight = chartHeight(560, 420);
+    const pieChartHeight = chartHeight(500, 340);
+    const barChartHeight = chartHeight(450, 340);
 
     return {
       isMobile,

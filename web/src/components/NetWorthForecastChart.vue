@@ -22,6 +22,7 @@
 <script>
 import VChart from "vue-echarts";
 import { useBreakpoints } from "@/composables/useBreakpoints";
+import { compactMoney, responsiveLegend } from "@/composables/chartFormat";
 
 export default {
   name: "NetWorthForecastChart",
@@ -147,7 +148,7 @@ export default {
             return result;
           },
         },
-        legend: {
+        legend: responsiveLegend(this.isMobile, {
           data: [...this.stackedNames],
           textStyle: {
             color: this.legendTextColor,
@@ -155,12 +156,12 @@ export default {
           },
           itemWidth: this.isMobile ? 20 : 25,
           itemHeight: this.isMobile ? 12 : 14,
-        },
+        }),
         grid: {
-          left: this.isMobile ? "8%" : "3%",
-          right: this.isMobile ? "5%" : "4%",
-          bottom: this.isMobile ? "8%" : "3%",
-          top: this.isMobile ? "15%" : "10%",
+          left: this.isMobile ? 4 : 16,
+          right: this.isMobile ? 8 : 24,
+          bottom: this.isMobile ? 4 : 12,
+          top: this.isMobile ? 36 : 48,
           containLabel: true,
         },
         xAxis: {
@@ -175,7 +176,7 @@ export default {
         yAxis: {
           type: "value",
           axisLabel: {
-            formatter: (value) => `$${value}`,
+            formatter: compactMoney,
             fontSize: this.isMobile ? 10 : 12,
           },
         },
