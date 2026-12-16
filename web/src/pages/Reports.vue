@@ -3,14 +3,14 @@
     <v-row justify="center">
       <v-col cols="12">
         <v-card rounded="lg" elevation="16">
-          <v-card-title class="text-h4" align="center">
+          <v-card-title class="text-h5 text-sm-h4" align="center">
             Monthly Financial Report
           </v-card-title>
           <v-card-text>
             <v-row justify="center" align="center">
-              <v-col cols="12" md="3">
+              <v-col cols="6" md="3">
                 <v-autocomplete
-                  label="Select Month"
+                  label="Month"
                   v-model="selectedMonth"
                   :items="months"
                   outlined
@@ -18,9 +18,9 @@
                 >
                 </v-autocomplete>
               </v-col>
-              <v-col cols="12" md="3">
+              <v-col cols="6" md="3">
                 <v-autocomplete
-                  label="Select Year"
+                  label="Year"
                   v-model="selectedYear"
                   :items="years"
                   outlined
@@ -49,7 +49,7 @@
     <v-row justify="center" v-if="selectedMonth && selectedYear">
       <v-col cols="12">
         <v-card rounded="lg" elevation="16" class="mt-4">
-          <v-card-title class="text-h5">
+          <v-card-title class="text-h6 text-sm-h5">
             Monthly Report for {{ selectedMonth }}, {{ selectedYear }}
           </v-card-title>
 
@@ -128,16 +128,12 @@
                   <h3 class="text-h6">
                     <template v-if="reportData.coast_fire.coast_fire_year">
                       Coast Fire Projected:
-                      {{ reportData.coast_fire.coast_fire_year }} for ${{
-                        reportData.coast_fire.annual_spending.toLocaleString()
-                      }}
+                      {{ reportData.coast_fire.coast_fire_year }} for {{ shortMoney(reportData.coast_fire.annual_spending) }}
                       in today's dollars
                     </template>
                     <template v-else>
                       Coast Fire: Not achievable by 2060 with current
-                      investments (need ${{
-                        reportData.coast_fire.nest_egg_needed.toLocaleString()
-                      }})
+                      investments (need {{ shortMoney(reportData.coast_fire.nest_egg_needed) }})
                     </template>
                   </h3>
                 </v-col>
@@ -181,16 +177,16 @@
                           {{ toProperCase(cat.category) }}
                         </td>
                         <td class="text-right">
-                          ${{ cat.spent.toLocaleString() }}
+                          {{ shortMoney(cat.spent) }}
                         </td>
                         <td class="text-right">
-                          ${{ cat.budget.toLocaleString() }}
+                          {{ shortMoney(cat.budget) }}
                         </td>
                         <td class="text-right">
-                          ${{ cat.monthly_to_budget.toLocaleString() }}
+                          {{ shortMoney(cat.monthly_to_budget) }}
                         </td>
                         <td class="text-right">
-                          ${{ cat.annual_remaining.toLocaleString() }}
+                          {{ shortMoney(cat.annual_remaining) }}
                         </td>
                       </tr>
                     </tbody>
@@ -231,7 +227,7 @@
                           >
                             <td class="text-left">{{ trans.vendor }}</td>
                             <td class="text-right">
-                              ${{ Math.abs(trans.amount).toLocaleString() }}
+                              {{ shortMoney(Math.abs(trans.amount), { cents: true }) }}
                             </td>
                           </tr>
                         </tbody>
@@ -274,7 +270,7 @@
                             :key="'inv-' + month.month + month.year"
                             class="text-right"
                           >
-                            ${{ month.investments.toLocaleString() }}
+                            {{ shortMoney(month.investments) }}
                           </td>
                         </tr>
                         <tr>
@@ -284,7 +280,7 @@
                             :key="'sav-' + month.month + month.year"
                             class="text-right"
                           >
-                            ${{ month.savings.toLocaleString() }}
+                            {{ shortMoney(month.savings) }}
                           </td>
                         </tr>
                       </tbody>
@@ -319,12 +315,12 @@
 </template>
 
 <script>
-import { computed } from 'vue';
 import ApiRequests from "@/api/requests";
 import SpendingPieChart from "@/components/SpendingPieChart.vue";
 import SankeyChart from "@/components/SankeyChart.vue";
 import NetWorthBarChart from "@/components/NetWorthBarChart.vue";
 import { useBreakpoints } from "@/composables/useBreakpoints";
+import { shortMoney } from "@/composables/chartFormat";
 
 export default {
   name: "Reports",
@@ -335,9 +331,10 @@ export default {
   },
   setup() {
     const { isMobile, isDesktop } = useBreakpoints();
-    const sankeyChartHeight = computed(() => isMobile.value ? '500px' : '800px');
-    const pieChartHeight = computed(() => isMobile.value ? '350px' : '500px');
-    const barChartHeight = computed(() => isMobile.value ? '350px' : '450px');
+    const { chartHeight } = useBreakpoints();
+    const sankeyChartHeight = chartHeight(560, 420);
+    const pieChartHeight = chartHeight(500, 340);
+    const barChartHeight = chartHeight(450, 340);
 
     return {
       isMobile,
@@ -401,6 +398,7 @@ export default {
   },
 
   methods: {
+    shortMoney,
     initializeYears() {
       const currentYear = new Date().getFullYear();
       // Include years from 2025 to current year

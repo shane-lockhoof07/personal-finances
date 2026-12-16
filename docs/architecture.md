@@ -59,7 +59,7 @@ the same row.
 | Role | May |
 |---|---|
 | viewer | read everything |
-| member | also categorize, upload and scan statements, edit budgets, income, rent, transfers, the schedule, net worth, vesting, the balance sheet and presets |
+| member | also categorize, write category rules, upload and scan statements, edit budgets, income, rent, transfers, the schedule, net worth, vesting, the balance sheet and presets |
 | admin | also users, AI settings, backups and restore, the backup schedule, the email report |
 
 ## Statements
@@ -118,6 +118,33 @@ never match row for row: the vendor text differs):
   family and amount within 3 days, statement against SimpleFIN; or two
   identical SimpleFIN rows). Deleting a SimpleFIN row records its id so the
   next sync does not bring it back; a pair can be marked "not a duplicate".
+
+## Category rules
+
+A rule (`api/category_rules.py`, table `category_rules`) gives a category to
+transactions whose vendor text contains, starts with, or is exactly a
+pattern, optionally only within an amount range or on one card family. Both
+texts are compared lower-cased with punctuation as spaces; "starts with"
+matches whole words. When several rules match, the most specific wins: exact
+before prefix before contains, then the longer pattern, then the rule with
+more conditions.
+
+Rules only fill in an empty category. They run when transactions arrive
+(upload, folder scan, SimpleFIN sync), before suggestions, on the
+"Suggest categories" button, and when a rule is created or turned on (its
+waiting matches; changing already-categorized ones needs an explicit
+choice). `transactions.category_rule_id` records which rule set a category;
+when a person changes it, the rule's `times_corrected` goes up and the
+category becomes theirs.
+
+Suggested rules are learned on request from categories people set by hand
+(rules' own work is left out). For each vendor text without its trailing
+store number, the shortest "starts with" pattern of at least two telling
+words (articles and card-processor prefixes such as `SQ` don't count) is
+proposed when the transactions it matches were given one category at least
+3 times, in at least 90% of cases, including the most recent. A pattern an
+existing rule already covers, or one a person dismissed
+(`category_rule_dismissals`), is not proposed. No model is involved.
 
 ## Category suggestions
 

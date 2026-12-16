@@ -174,7 +174,12 @@ def retirement_coast(data: List[Dict[str, Any]], defaults: Dict[str, float] | No
             new_header = {"title": f"Coast Fire in {year}", "key": year, "align": "center"}
             if new_header not in headers:
                 headers.append(new_header)
-            new_row[year] = {"text": f"${pmt:,.0f} -> ${pv:,.0f}", "pmt": round(pmt, 2)}
+            new_row[year] = {
+                "text": f"${pmt:,.0f} -> ${pv:,.0f}",
+                "pmt": round(pmt, 2),
+                # The nest egg on its own, so the page can format both numbers.
+                "pv": round(pv, 2),
+            }
             year += 5
         data.append(new_row)
 

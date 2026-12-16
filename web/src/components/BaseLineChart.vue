@@ -6,6 +6,7 @@
   
   <script>
   import * as echarts from 'echarts';
+  import { responsiveLegend } from '@/composables/chartFormat';
   
   export default {
     name: 'BaseLineChart',
@@ -45,19 +46,28 @@
       formatYAxis: {
         type: Function,
         default: value => value
+      },
+      // The tooltip's values; the axis's format when not given.
+      formatTooltip: {
+        type: Function,
+        default: null
       }
     },
     data() {
       return {
-        chart: null
+        chart: null,
+        narrow: false
       };
     },
     mounted() {
       this.initChart();
-      window.addEventListener('resize', this.resizeChart);
+      // Follow the container, not the window: it also changes size when the
+      // nav drawer opens or closes, which fires no window resize.
+      this.resizeObserver = new ResizeObserver(() => this.resizeChart());
+      this.resizeObserver.observe(this.$refs.chart);
     },
     beforeUnmount() {
-      window.removeEventListener('resize', this.resizeChart);
+      if (this.resizeObserver) this.resizeObserver.disconnect();
       if (this.chart) {
         this.chart.dispose();
       }
@@ -65,11 +75,21 @@
     methods: {
       initChart() {
         this.chart = echarts.init(this.$refs.chart);
+        this.narrow = this.isNarrow();
         this.updateChart();
       },
+      // A phone-width chart: a smaller title, no point markers, and a legend
+      // on one scrolling row with room kept for it below the year labels.
+      isNarrow() {
+        return this.$refs.chart.clientWidth < 560;
+      },
       resizeChart() {
-        if (this.chart) {
-          this.chart.resize();
+        if (!this.chart) return;
+        this.chart.resize();
+        const narrow = this.isNarrow();
+        if (narrow !== this.narrow) {
+          this.narrow = narrow;
+          this.updateChart();
         }
       },
       updateChart() {
@@ -83,8 +103,9 @@
             type: 'line',
             data: this.data.map(item => item[serie.field]),
             smooth: true,
+            showSymbol: !this.narrow,
             lineStyle: {
-              width: 3
+              width: this.narrow ? 2 : 3
             },
             emphasis: {
               focus: 'series',
@@ -103,7 +124,10 @@
             text: this.title,
             left: 'center',
             textStyle: {
-              color: '#FFFFFF'
+              color: '#FFFFFF',
+              fontSize: this.narrow ? 13 : 18,
+              width: this.$refs.chart.clientWidth - 16,
+              overflow: 'truncate'
             }
           },
           tooltip: {
@@ -122,7 +146,7 @@
                 // Color marker
                 const colorSpan = `<span style="display:inline-block;margin-right:5px;border-radius:50%;width:10px;height:10px;background-color:${param.color};"></span>`;
                 
-                tooltip += `<div style="${style}padding: 3px 0">${colorSpan}${param.seriesName}: ${this.formatYAxis(param.value)}</div>`;
+                tooltip += `<div style="${style}padding: 3px 0">${colorSpan}${param.seriesName}: ${(this.formatTooltip || this.formatYAxis)(param.value)}</div>`;
               });
               
               return tooltip;
@@ -133,18 +157,21 @@
               color: '#fff'
             }
           },
-          legend: {
+          legend: responsiveLegend(this.narrow, {
             data: this.series.map(serie => serie.name),
             bottom: 0,
             textStyle: {
               color: '#FFFFFF'
             }
-          },
+          }),
+          // Fixed room for the title above and the legend below (a share of
+          // the height left the legend on top of the year labels on a phone,
+          // where it also wraps to two rows).
           grid: {
-            left: '3%',
-            right: '4%',
-            bottom: '10%',
-            top: '10%',
+            left: this.narrow ? 4 : 16,
+            right: this.narrow ? 12 : 24,
+            bottom: this.narrow ? 36 : 64,
+            top: this.narrow ? 36 : 48,
             containLabel: true
           },
           xAxis: {
@@ -176,7 +203,8 @@
             },
             axisLabel: {
               formatter: this.formatYAxis,
-              color: '#FFFFFF'
+              color: '#FFFFFF',
+              fontSize: this.narrow ? 10 : 12
             },
             axisLine: {
               lineStyle: {

@@ -441,12 +441,19 @@ def sync_all(conn, *, client_factory=SimpleFinClient) -> dict:
 
 
 def run_scheduled(conn) -> dict:
-    """The daily job: sync, then history suggestions for what arrived. The
-    model tier is left to the overnight pass, which has its own budget."""
+    """The daily job: sync, then category rules and history suggestions for
+    what arrived. The model tier is left to the overnight pass, which has its
+    own budget."""
     summary = sync_all(conn)
     if summary["inserted"]:
+        import category_rules
         from ai import suggestions
 
+        try:
+            category_rules.apply_to_uncategorized(conn)
+        except Exception:
+            conn.rollback()
+            log.exception("simplefin: category rules after sync failed")
         try:
             suggestions.suggest_from_history(conn)
         except Exception:

@@ -1,7 +1,9 @@
 <template>
-    <v-container>
-      <v-card>
-        <v-card-text>
+    <!-- Sits inside the Budget card: no second container/card padding, which
+         left the ring 281px wide on a 393px phone. -->
+    <v-container class="pa-0">
+      <v-card flat>
+        <v-card-text class="px-0 px-sm-4">
           <div class="chart-container">
             <canvas ref="pieChartCanvas"></canvas>
           </div>
@@ -16,6 +18,7 @@
   <script>
   import Chart from 'chart.js/auto';
   import { useBreakpoints } from '@/composables/useBreakpoints';
+  import { createTapGate, isTouchScreen } from '@/composables/tapToOpen';
 
   export default {
     name: 'PieChart',
@@ -54,6 +57,7 @@
         chartInstance: null,
         clickHandler: null,
         moveHandler: null,
+        tapGate: createTapGate(),
       };
     },
     computed: {
@@ -114,8 +118,10 @@
                 callbacks: {
                   label: (context) => {
                     const percentage = this.percentages[context.dataIndex];
-                    return `${context.label}: $${context.raw} (${percentage}%)`;
-                  }
+                    const amount = Number(context.raw).toLocaleString('en-US', { maximumFractionDigits: 0 });
+                    return `${context.label}: $${amount} (${percentage}%)`;
+                  },
+                  footer: () => (isTouchScreen() ? 'Tap again for details' : '')
                 }
               },
               legend: {
@@ -124,8 +130,12 @@
                   padding: this.isMobile ? 10 : 20,
                   usePointStyle: true,
                   pointStyle: 'circle',
+                  // Chart.js's default grey (#666) is faint on the dark card.
+                  color: '#FFFFFF',
+                  // 12px stays legible on a phone (10px was below iOS's
+                  // smallest text size).
                   font: {
-                    size: this.isMobile ? 10 : 12
+                    size: 12
                   }
                 }
               }
@@ -166,6 +176,7 @@
         if (points.length) {
           const firstPoint = points[0];
           const index = firstPoint.index;
+          if (!this.tapGate(index)) return;
           
           // Emit the event with comprehensive data
           this.$emit('slice-click', {
@@ -258,7 +269,7 @@
   .chart-container {
     position: relative;
     width: 100%;
-    max-height: 300px;
+    max-height: 340px;
     margin: 0 auto;
     border: 0;
     elevation: 0;

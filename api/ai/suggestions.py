@@ -1,6 +1,7 @@
 """Category suggestions for uncategorized transactions.
 
-Three sources, cheapest first:
+Category rules (category_rules.py) run first and do categorize: a person
+wrote or accepted each one. Then three sources, cheapest first:
 
 - **history**: the category this vendor was given most recently. Free, and
   right most of the time for a repeat vendor. Always on.
@@ -239,9 +240,13 @@ def _run_model(conn, tier: ai_config.Tier, rows: list[dict], *, user_id: int | N
 
 
 def suggest_new(conn, user_id: int | None) -> dict:
-    """After an import: history for everything, then the immediate model tier
+    """After an import: category rules first (they categorize, the rest only
+    suggest), then history for everything left, then the immediate model tier
     for what history could not place. Spend is charged to `user_id`."""
-    counts = {"history": suggest_from_history(conn), "model": 0, "error": None}
+    import category_rules
+
+    applied = category_rules.apply_to_uncategorized(conn)
+    counts = {"rules": applied, "history": suggest_from_history(conn), "model": 0, "error": None}
     with conn.cursor(cursor_factory=RealDictCursor) as cur:
         row = ai_config.route_row(cur, ROUTE)
         tier_name = "strong" if row["policy"] == "strong_only" else "fast"

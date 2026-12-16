@@ -1,7 +1,7 @@
 <template>
     <v-container fluid>
         <v-row justify="end">
-            <v-col cols="3">
+            <v-col cols="12" sm="6" md="3">
                 <v-autocomplete
                     label="Select Year to Display"
                     v-model="selectedYear"
@@ -23,7 +23,7 @@
                             :value-fields="['spending', 'budget']"
                             :series-names="['Actual', 'Budget']"
                             :colors="['#ccccccff', '#fd9223ff']"
-                            height="500px"
+                            :height="chartHeight"
                             legend-text-color="#FFFFFF"
                             :clickable="true"
                             @bar-click="handleMonthClick"
@@ -45,7 +45,7 @@
                             :value-fields="['spending', 'budget']"
                             :series-names="['Actual', 'Budget']"
                             :colors="['#ccccccff', '#fd9223ff']"
-                            height="500px"
+                            :height="chartHeight"
                             legend-text-color="#FFFFFF"
                             :clickable="true"
                             @bar-click="handleCategoryClick"
@@ -63,7 +63,7 @@
                     <v-card-text>
                         <fifty-thirty-twenty-pie-chart
                             :data="fiftyThirtyTwentyData"
-                            height="500px"
+                            :height="chartHeight"
                         />
                     </v-card-text>
                 </v-card>
@@ -164,7 +164,15 @@ import ApiRequests from "@/api/requests";
 import BarChart from '@/components/BarChart.vue'
 import FiftyThirtyTwentyPieChart from '@/components/FiftyThirtyTwentyPieChart.vue'
 
+import { useBreakpoints } from '@/composables/useBreakpoints';
+
 export default {
+
+  setup() {
+
+    return { chartHeight: useBreakpoints().chartHeight(500, 340) };
+
+  },
     name: 'YearToDateSpending',
     components: {
         BarChart,

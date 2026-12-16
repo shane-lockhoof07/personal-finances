@@ -22,14 +22,14 @@
     color="#FFFFFF"
   ></v-progress-linear>
   <v-container fluid>
-    <v-window v-model="tab">
+    <v-window v-model="tab" :touch="false">
       <v-window-item value="recent_spending">
         <v-container fluid>
           <v-row justify="center">
             <v-col cols="12">
               <v-card rounded="lg" elevation="16">
                 <v-card-title align="center">
-                  Spending This Month, Net ${{ remainder }}
+                  Spending This Month, Net {{ shortMoney(remainder) }}
                 </v-card-title>
                 <v-card-text>
                   <bar-chart
@@ -51,7 +51,7 @@
             <v-col cols="12">
               <v-card rounded="lg" elevation="16">
                 <v-card-title align="center">
-                  Spending Last Month, Net ${{ lastMonthRemainder }}
+                  Spending Last Month, Net {{ shortMoney(lastMonthRemainder) }}
                 </v-card-title>
                 <v-card-text>
                   <bar-chart
@@ -70,18 +70,18 @@
             </v-col>
           </v-row>
           <v-row>
-            <v-col cols="12" sm="6" md="6">
+            <v-col cols="6">
               <v-autocomplete
-                label="Select a Specific Month"
+                label="Month"
                 v-model="selectedMonth"
                 :items="months"
                 clearable
               >
               </v-autocomplete>
             </v-col>
-            <v-col cols="12" sm="6" md="6">
+            <v-col cols="6">
               <v-autocomplete
-                label="Select a Specific Year"
+                label="Year"
                 v-model="selectedYear"
                 :items="years"
                 clearable
@@ -93,9 +93,7 @@
             <v-col cols="12">
               <v-card rounded="lg" elevation="16">
                 <v-card-title align="center">
-                  Spending for {{ selectedMonth }} {{ selectedYear }}, Net ${{
-                    specificMonthNet
-                  }}
+                  Spending for {{ selectedMonth }} {{ selectedYear }}, Net {{ shortMoney(specificMonthNet) }}
                   <span v-if="specificMonthLoading">
                     <v-progress-circular
                       indeterminate
@@ -240,13 +238,13 @@
 </template>
 
 <script>
-import { computed } from 'vue';
 import ApiRequests from "@/api/requests";
 import BarChart from "@/components/BarChart.vue";
 import YearToDateSpending from "@/components/YearToDateSpending.vue";
 import RelativeToIncome from "@/components/RelativeToIncome.vue";
 import PresetEditDialog from "@/components/PresetEditDialog.vue";
 import { useBreakpoints } from "@/composables/useBreakpoints";
+import { shortMoney } from "@/composables/chartFormat";
 
 export default {
   name: "SpendingInformation",
@@ -258,7 +256,7 @@ export default {
   },
   setup() {
     const { isMobile, isDesktop } = useBreakpoints();
-    const chartHeight = computed(() => isMobile.value ? '350px' : '500px');
+    const chartHeight = useBreakpoints().chartHeight(500, 340);
 
     return {
       isMobile,
@@ -352,6 +350,7 @@ export default {
   },
 
   methods: {
+    shortMoney,
     async loadPresets() {
       try {
         const response = await ApiRequests.getSettings();

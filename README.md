@@ -20,8 +20,14 @@ ledger.
 - **Suggestions you accept with one click.** The category a vendor had last
   time, free and usually right. For vendors history does not know, a fast
   model (Anthropic, or a local model through an OpenAI-compatible API)
-  suggests one, and overnight a stronger model re-checks it. Nothing is
-  categorized without a person; every accept or correction is kept as a label.
+  suggests one, and overnight a stronger model re-checks it. Every accept or
+  correction is kept as a label.
+- **Rules for the vendors you always categorize the same way.** "Starts with
+  corner cafe → coffee", optionally only for an amount range or one card,
+  categorizes matching transactions as they arrive. The app suggests rules
+  from your own history (a vendor given the same category at least three
+  times), shows what each would match before you save it, and flags a rule
+  people keep correcting. Nothing else is categorized without a person.
 - **The views a household uses**: spending by month and category against
   budget, 50/30/20, spending relative to income, net worth by account and its
   forecast, a 45-day money schedule, stock vesting, an annual balance sheet,

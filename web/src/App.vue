@@ -6,7 +6,7 @@
         <v-toolbar-title>Our Finances</v-toolbar-title>
       </router-link>
       <v-spacer></v-spacer>
-      <span v-if="displayName" class="text-white mr-2">
+      <span v-if="displayName && !isMobile" class="text-white mr-2 text-no-wrap">
         {{ displayName }}<span v-if="role !== 'admin'" class="text-caption"> ({{ role }})</span>
       </span>
       <v-btn variant="text" color="white" icon="mdi-logout" aria-label="Sign out" @click="onLogout"></v-btn>
@@ -15,8 +15,8 @@
     <v-navigation-drawer
       v-if="showShell"
       v-model="drawer"
-      :temporary="!isDesktop"
-      :permanent="isDesktop"
+      :temporary="!isWide"
+      :permanent="isWide"
       @update:model-value="onDrawerChange"
     >
       <v-list nav density="compact" color="#50C878">
@@ -85,7 +85,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, watch, computed } from 'vue';
+import { ref, watch, computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useBreakpoints } from './composables/useBreakpoints';
 import { useAuth } from './composables/useAuth';
@@ -93,12 +93,17 @@ import { onApiEvent } from './api/requests';
 // The release this page was built for.
 const version = import.meta.env.VITE_APP_VERSION || "dev";
 
-const { isMobile, isDesktop } = useBreakpoints();
+// The drawer sits beside the page from 1280px; narrower windows (a
+// half-screen window, a small laptop, a phone) get the whole width for the
+// page and open the drawer over it.
+const { isMobile, isWide } = useBreakpoints();
 const { isLoggedIn, logout, displayName, role } = useAuth();
 const notice = ref({ show: false, text: '' });
 const route = useRoute();
 const router = useRouter();
-const drawer = ref(true);
+// Set before the first render, so the page does not lay out (and size its
+// charts) without the drawer and then shift when it opens.
+const drawer = ref(isWide.value);
 const v = version;
 
 // Hide the app bar + nav drawer on the login page and when logged out.
@@ -119,19 +124,14 @@ onApiEvent('forbidden', (detail) => {
   notice.value = { show: true, text: typeof detail === 'string' ? detail : 'Your role cannot do this.' };
 });
 
-// Initialize drawer state based on screen size
-onMounted(() => {
-  drawer.value = isDesktop.value;
-});
-
-// Watch for breakpoint changes and adjust drawer accordingly
-watch(isDesktop, (newValue) => {
+// Open or close the drawer as the window crosses the breakpoint.
+watch(isWide, (newValue) => {
   drawer.value = newValue;
 });
 
 // Close drawer on mobile when navigating
 const onNavClick = () => {
-  if (!isDesktop.value) {
+  if (!isWide.value) {
     drawer.value = false;
   }
 };
@@ -151,6 +151,12 @@ const onDrawerChange = (value) => {
   .v-btn {
     min-height: 44px !important;
     min-width: 44px !important;
+  }
+
+  /* ...but a full-width (block) button still fills its column: the rule
+     above outranked Vuetify's own min-width: 100%. */
+  .v-btn.v-btn--block {
+    min-width: 100% !important;
   }
 
   /* Increase list item height for better touch targets */
@@ -192,14 +198,92 @@ const onDrawerChange = (value) => {
     min-height: 44px !important;
   }
 
+  /* Stacked full-width columns (each form field on its own row) keep
+     Vuetify's 24px desktop gutter otherwise, which spreads a five-field form
+     over two screens. */
+  .v-row > [class*="v-col"] {
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
   /* Better padding for mobile containers */
   .v-container {
     padding: 12px !important;
   }
 
-  /* Improve table cell padding on mobile for card views */
-  .v-table .v-table__wrapper tbody td {
-    padding: 12px 16px !important;
+  /* A container inside another (several tabs nest them) would double the
+     side gutter: ~40px a side around a chart on a 393px iPhone. */
+  .v-container .v-container {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+
+  .v-card-text {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  /* Compact tables: Vuetify's 16px side padding and 14px+ text made most
+     tables wider than a phone, so they scrolled sideways. */
+  .v-table .v-table__wrapper > table > tbody > tr > td,
+  .v-table .v-table__wrapper > table > thead > tr > th,
+  .v-table .v-table__wrapper > table > tfoot > tr > td {
+    padding: 6px 8px !important;
+    font-size: 0.8125rem;
+    height: auto !important;
+    min-height: 36px;
+  }
+
+  /* Smaller headings and titles, so they fit on one or two lines. */
+  .v-card-title {
+    font-size: 1.05rem !important;
+    padding: 10px 12px !important;
+  }
+  h1, .text-h4 {
+    font-size: 1.5rem !important;
+    line-height: 1.25 !important;
+  }
+  h2, .text-h5 {
+    font-size: 1.2rem !important;
+    line-height: 1.3 !important;
+  }
+  h3, .text-h6 {
+    font-size: 1.05rem !important;
+    line-height: 1.35 !important;
+  }
+
+  /* Buttons and tabs: Vuetify's wide uppercase letter-spacing made labels
+     wrap or push neighbours onto a new row. */
+  .v-btn {
+    letter-spacing: 0.02em !important;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .v-tab {
+    letter-spacing: 0.02em !important;
+    font-size: 0.8125rem !important;
+    padding-left: 10px !important;
+    padding-right: 10px !important;
+  }
+
+  /* Field labels and hints a little smaller (the input text itself stays
+     16px: iOS zooms the page into any smaller field when it is tapped). */
+  .v-field-label {
+    font-size: 0.875rem;
+  }
+  .v-messages {
+    font-size: 0.7rem;
+  }
+}
+
+/* Phones and narrow windows: card titles wrap instead of being cut off
+   (Vuetify keeps them on one line, which clips long titles and pushes the
+   title's action buttons out of the card). */
+@media (max-width: 959px) {
+  .v-card-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.3;
   }
 }
 
@@ -223,6 +307,10 @@ const onDrawerChange = (value) => {
 /* Smooth scrolling for better mobile experience */
 html {
   scroll-behavior: smooth;
+  /* iOS Safari enlarges text when a phone turns to landscape; keep the
+     layout's own sizes. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 /* Prevent text selection on buttons and interactive elements */

@@ -91,12 +91,12 @@
         </v-card-text>
 
         <v-card-actions>
-          <v-col cols="12" md="6" sm="6">
+          <v-col cols="6">
             <v-btn color="red-darken-1" text @click="closeBalanceDialog" block
               >Cancel</v-btn
             >
           </v-col>
-          <v-col cols="12" md="6" sm="6">
+          <v-col cols="6">
             <v-btn color="green-darken-1" text @click="saveBalance" block
               >Save</v-btn
             >
@@ -113,14 +113,14 @@
         <v-card-text>
           <v-container>
             <v-row>
-              <v-col cols="12" sm="4" md="4">
+              <v-col cols="6" sm="4">
                 <v-text-field
                   v-model="editedItem.date"
                   label="Date"
                   prepend-icon="mdi-calendar"
                 ></v-text-field>
               </v-col>
-              <v-col cols="12" sm="4" md="4">
+              <v-col cols="6" sm="4">
                 <v-text-field
                   v-model="editedItem.source"
                   label="Source"
@@ -139,12 +139,12 @@
         </v-card-text>
 
         <v-card-actions>
-          <v-col cols="12" md="6" sm="6">
+          <v-col cols="6">
             <v-btn color="red-darken-1" text @click="closeDialog" block
               >Cancel</v-btn
             >
           </v-col>
-          <v-col cols="12" md="6" sm="6">
+          <v-col cols="6">
             <v-btn color="green-darken-1" text @click="saveItem" block
               >Save</v-btn
             >
@@ -161,14 +161,14 @@
         <v-card-text>
           <v-container>
             <v-row>
-              <v-col cols="12" sm="4" md="4">
+              <v-col cols="6" sm="4">
                 <v-text-field
                   v-model="newItem.date"
                   label="Date"
                   prepend-icon="mdi-calendar"
                 ></v-text-field>
               </v-col>
-              <v-col cols="12" sm="4" md="4">
+              <v-col cols="6" sm="4">
                 <v-text-field
                   v-model="newItem.source"
                   label="Source"
@@ -190,12 +190,12 @@
         </v-card-text>
 
         <v-card-actions>
-          <v-col cols="12" md="6" sm="6">
+          <v-col cols="6">
             <v-btn color="red-darken-1" text @click="closeAddDialog" block
               >Cancel</v-btn
             >
           </v-col>
-          <v-col cols="12" md="6" sm="6">
+          <v-col cols="6">
             <v-btn color="green-darken-1" text @click="addItem" block
               >Add</v-btn
             >

@@ -3,21 +3,25 @@
     <v-card justify="center" align="center">
         <v-card-title>
             <div class="w-100">
-                <h2>Stock Vesting Information</h2>
-                <v-row class="mt-4" justify="center">
-                    <v-col v-for="company in companies" :key="company" cols="12" md="6" lg="4">
-                        <div class="pa-3 text-center">
-                            <div class="text-h6 mb-2">{{ company }}</div>
-                            <div class="mb-2">Vested Shares: {{ getCompanyVestedShares(company) }}</div>
-                            <div class="mb-3">Valued at: ${{ calculateCompanyValue(company) }}</div>
+                <h2 class="text-h6 text-sm-h5">Stock Vesting Information</h2>
+                <!-- Two companies to a row on every screen (one per row put the
+                     second company a screen down on a phone). -->
+                <v-row class="mt-2 mt-sm-4" justify="center" dense>
+                    <v-col v-for="company in companies" :key="company" cols="6" lg="4">
+                        <div class="pa-1 pa-sm-3 text-center">
+                            <div class="text-subtitle-1 text-sm-h6 font-weight-bold mb-1 text-truncate">{{ company }}</div>
+                            <div class="text-body-2 mb-1">Vested: {{ Number(getCompanyVestedShares(company)).toLocaleString() }}</div>
+                            <div class="text-body-2 mb-2">Value: <strong>{{ shortMoney(calculateCompanyValue(company)) }}</strong></div>
                             <v-text-field
                                 v-model="companyPrices[company]"
-                                label="Current Price Per Share ($)"
+                                label="Price / share"
+                                prefix="$"
                                 type="number"
+                                inputmode="decimal"
                                 min="0"
                                 step="0.01"
-                                outlined
-                                dense
+                                variant="outlined"
+                                density="compact"
                                 hide-details
                             ></v-text-field>
                         </div>
@@ -36,11 +40,11 @@
         </v-card-title>
         <v-card-text>
             <v-row align="center" justify="center">
-                <v-table>
+                <v-table density="compact">
                     <template v-slot:default>
                         <thead>
                             <tr>
-                                <th colspan="4" class="text-center"><h2>Upcoming Vesting Dates</h2></th>
+                                <th colspan="4" class="text-center"><h2 class="text-h6 text-sm-h5">Upcoming Vesting Dates</h2></th>
                             </tr>
                             <tr>
                                 <th>Company</th>
@@ -53,8 +57,8 @@
                             <tr v-for="(item, index) in upcomingVestingEvents" :key="index">
                                 <td>{{ item.company }}</td>
                                 <td>{{ formatDate(item.date) }}</td>
-                                <td class="text-right">{{ item.shares }}</td>
-                                <td class="text-right">${{ calculateValueForShares(item.shares, item.company) }}</td>
+                                <td class="text-right">{{ Number(item.shares).toLocaleString() }}</td>
+                                <td class="text-right">{{ shortMoney(calculateValueForShares(item.shares, item.company)) }}</td>
                             </tr>
                             <tr v-if="upcomingVestingEvents.length === 0">
                                 <td colspan="4" class="text-center">No upcoming vesting events</td>
@@ -63,80 +67,78 @@
                     </template>
                 </v-table>
             </v-row>
-            <v-row align="center" justify="center">
-                <h2>Add New Vesting Schedule</h2>
+            <v-row align="center" justify="center" class="mt-6">
+                <h2 class="text-h6 text-sm-h5">Add New Vesting Schedule</h2>
             </v-row>
             <v-row>
-                <v-col cols="12" md="2">
+                <v-col cols="6" md="2">
                     <v-text-field
                         label="Company Name"
                         v-model="companyName"
                         type="text"
                     />
                 </v-col>
-                <v-col cols="12" md="2">
+                <v-col cols="6" md="2">
                     <v-text-field
                         label="Shares"
                         v-model="shares"
                         type="number"
                     />
                 </v-col>
-                <v-col cols="12" md="2">
+                <v-col cols="6" md="2">
                     <v-text-field
                         label="Start Date"
                         v-model="startDate"
                         type="date"
                     />
                 </v-col>
-                <v-col cols="12" md="2">
+                <v-col cols="6" md="2">
                     <v-text-field
                         label="End Date"
                         v-model="endDate"
                         type="date"
                     />
                 </v-col>
-                <v-col cols="12" md="1">
+                <v-col cols="6" md="1">
                     <v-text-field
-                        label="Cliff (in months)"
+                        label="Cliff (months)"
                         v-model="cliff"
                         type="number"
                     />
                 </v-col>
-                <v-col cols="12" md="2">
+                <v-col cols="6" md="2">
                     <v-autocomplete
-                        label="Vesting Frequency"
+                        label="Frequency"
                         v-model="frequency"
                         :items="frequencyOptions"
-                        outlined
-                        dense
                     />
                 </v-col>
                 <v-col cols="12" md="1">
-                    <v-btn @click="addVestingSchedule" block rounded="lg" size="x-large" color="green">Add</v-btn>
+                    <v-btn @click="addVestingSchedule" block rounded="lg" :size="$vuetify.display.xs ? 'large' : 'x-large'" color="green">Add</v-btn>
                 </v-col>
             </v-row>
             <v-row align="center" justify="center" class="mt-8">
-                <h2>End Stock Vesting Schedule</h2>
+                <h2 class="text-h6 text-sm-h5">End Stock Vesting Schedule</h2>
             </v-row>
             <v-row>
-                <v-col cols="12" md="5">
+                <v-col cols="6" md="5">
                     <v-autocomplete
                         label="Company"
                         v-model="endCompany"
                         :items="companies"
-                        outlined
-                        dense
                     />
                 </v-col>
-                <v-col cols="12" md="5">
+                <v-col cols="6" md="5">
                     <v-text-field
-                        label="End Date (all vesting after this date will be cancelled)"
+                        label="End date"
                         v-model="endVestingDate"
                         type="date"
+                        hint="Vesting after it is cancelled"
+                        persistent-hint
                     />
                 </v-col>
                 <v-col cols="12" md="2">
-                    <v-btn @click="showEndConfirmDialog" block rounded="lg" size="x-large" color="error">End</v-btn>
+                    <v-btn @click="showEndConfirmDialog" block rounded="lg" :size="$vuetify.display.xs ? 'large' : 'x-large'" color="error">End</v-btn>
                 </v-col>
             </v-row>
         </v-card-text>
@@ -162,6 +164,7 @@
 
 <script>
 import ApiRequests from '@/api/requests';
+import { shortMoney } from '@/composables/chartFormat';
 
 // Fallback price per share for a company with no saved value yet.
 const DEFAULT_PRICE_PER_SHARE = 7;
@@ -227,6 +230,7 @@ export default {
     },
 
     methods: {
+        shortMoney,
         async fetchVestingData() {
             try {
                 const response = await ApiRequests.getStockVestingSchedule();
@@ -288,10 +292,7 @@ export default {
         calculateCompanyValue(company) {
             const shares = this.getCompanyVestedShares(company);
             const price = this.companyPrices[company] || 0;
-            return (shares * price).toLocaleString(undefined, {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2
-            });
+            return shares * price;
         },
 
         async addVestingSchedule() {
@@ -392,10 +393,7 @@ export default {
 
         calculateValueForShares(shares, company) {
             const price = this.companyPrices[company] || 0;
-            return (shares * price).toLocaleString(undefined, {
-                minimumFractionDigits: 2,
-                maximumFractionDigits: 2
-            });
+            return shares * price;
         }
     },
 };

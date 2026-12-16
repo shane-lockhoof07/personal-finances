@@ -33,7 +33,7 @@ VALID_CARD_TYPES = {
     "discover", "amex_blue", "amex_delta", "capone_venture", "capone_venture_x",
     "citi_custom", "citi_double", "wells_fargo", "bilt",
 }
-COLUMNS = "id, card_issuer, card_family, date, month, day, year, amount, vendor, category, line_id"
+COLUMNS = "id, card_issuer, card_family, date, month, day, year, amount, vendor, category, line_id, category_rule_id"
 
 
 class CategoryUpdate(BaseModel):
@@ -74,11 +74,22 @@ def get_all_transactions(conn=Depends(get_db_connection)):
 def update_transaction_category(
     data: CategoryUpdate, user: dict = Depends(current_user), conn=Depends(get_db_connection)
 ):
+    category = data.category.strip()
     with conn.cursor(cursor_factory=RealDictCursor) as cur:
-        cur.execute("UPDATE transactions SET category = %s WHERE id = %s", (data.category.strip(), data.id))
-        if cur.rowcount == 0:
+        cur.execute("SELECT category, category_rule_id FROM transactions WHERE id = %s FOR UPDATE", (data.id,))
+        before = cur.fetchone()
+        if before is None:
             raise HTTPException(status_code=404, detail="Transaction not found")
-        suggestions.record_label(cur, data.id, data.category.strip(), user["id"])
+        if before["category_rule_id"] is not None and before["category"] != category:
+            # A person overrode a rule: count it against the rule, and the
+            # category is now theirs.
+            cur.execute("UPDATE category_rules SET times_corrected = times_corrected + 1 WHERE id = %s",
+                        (before["category_rule_id"],))
+            cur.execute("UPDATE transactions SET category = %s, category_rule_id = NULL WHERE id = %s",
+                        (category, data.id))
+        else:
+            cur.execute("UPDATE transactions SET category = %s WHERE id = %s", (category, data.id))
+        suggestions.record_label(cur, data.id, category, user["id"])
         conn.commit()
     return {"status": "success", "message": "Transaction category updated"}
 

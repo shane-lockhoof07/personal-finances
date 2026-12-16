@@ -162,6 +162,43 @@ class ApiRequests {
     return API.post("/transactions/scan");
   }
 
+  // Category rules, and the rules the app suggests from past choices.
+  static getRules() {
+    return API.get("/rules");
+  }
+
+  static previewRule(rule) {
+    return API.post("/rules/preview", rule);
+  }
+
+  static createRule(rule) {
+    return API.post("/rules", rule);
+  }
+
+  static updateRule(id, rule) {
+    return API.put(`/rules/${id}`, rule);
+  }
+
+  static deleteRule(id) {
+    return API.delete(`/rules/${id}`);
+  }
+
+  static applyRules() {
+    return API.post("/rules/apply");
+  }
+
+  static getRuleSuggestions() {
+    return API.get("/rules/suggestions");
+  }
+
+  static dismissRuleSuggestion(suggestion) {
+    return API.post("/rules/suggestions/dismiss", {
+      match_type: suggestion.match_type,
+      pattern: suggestion.pattern,
+      category: suggestion.category,
+    });
+  }
+
   static getCategories() {
     const url = "/categories";
     return API.get(url);

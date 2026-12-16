@@ -16,7 +16,7 @@
               :disabled="rentLoading"
             >
               <v-row align="center">
-                <v-col cols="12" sm="12" md="4">
+                <v-col cols="6" md="4">
                   <v-text-field
                     label="Rent Amount"
                     v-model="newRent"
@@ -29,7 +29,7 @@
                   >
                   </v-text-field>
                 </v-col>
-                <v-col cols="12" sm="12" md="4">
+                <v-col cols="6" md="4">
                   <v-autocomplete
                     label="Month"
                     v-model="newMonth"
@@ -74,7 +74,7 @@
                 :value-fields="['value']"
                 :series-names="['Rent']"
                 :colors="['#ff5d5dff']"
-                height="460px"
+                :height="chartHeight"
                 :loading="rentLoading"
                 legend-text-color="#FFFFFF"
                 sort-field="monthIndex"
@@ -145,7 +145,7 @@
                 :value-fields="['value']"
                 :series-names="['Rent']"
                 :colors="['#ff5d5dff']"
-                height="460px"
+                :height="chartHeight"
                 :loading="rentLoading"
                 legend-text-color="#FFFFFF"
                 sort-field="orderIndex"
@@ -191,7 +191,7 @@
                 :value-fields="['value']"
                 :series-names="['Rent']"
                 :colors="['#ff5d5dff']"
-                height="460px"
+                :height="chartHeight"
                 :loading="rentLoading"
                 legend-text-color="#FFFFFF"
                 sort-field="orderIndex"
@@ -284,12 +284,21 @@
 </template>
 
 <script>
+import { shortMoney } from '@/composables/chartFormat';
 import ApiRequests from "@/api/requests";
 import ReactiveBarChart from "@/components/ReactiveBarChart.vue";
 import PresetEditDialog from "@/components/PresetEditDialog.vue";
 import { rollingByMonth, sumByYear } from "@/composables/transferAggregations";
 
+import { useBreakpoints } from "@/composables/useBreakpoints";
+
 export default {
+
+  setup() {
+
+    return { chartHeight: useBreakpoints().chartHeight(460, 340) };
+
+  },
   props: {
     rent: {
       type: Object,
@@ -624,12 +633,8 @@ export default {
     },
 
     formatCurrency(value) {
-      return new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD",
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-      }).format(value);
+      if (value === null || value === undefined) return "-";
+      return shortMoney(value);
     },
 
     showError(message) {

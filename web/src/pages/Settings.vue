@@ -27,7 +27,7 @@
       </v-btn>
     </div>
 
-    <v-window v-model="tab">
+    <v-window v-model="tab" :touch="false">
       <v-window-item value="presets">
         <v-container fluid>
           <div v-if="loading" class="d-flex justify-center py-8">
@@ -419,7 +419,7 @@
                   class="mb-2"
                 ></v-switch>
                 <v-row>
-                  <v-col cols="12" md="4">
+                  <v-col cols="6" md="4">
                     <v-select
                       v-model="schedule.frequency"
                       :items="frequencyOptions"
@@ -430,7 +430,7 @@
                       :disabled="!schedule.enabled"
                     ></v-select>
                   </v-col>
-                  <v-col cols="12" md="4">
+                  <v-col cols="6" md="4">
                     <v-select
                       v-model="schedule.hour"
                       :items="hourOptions"
@@ -441,7 +441,7 @@
                       :disabled="!schedule.enabled"
                     ></v-select>
                   </v-col>
-                  <v-col v-if="schedule.frequency === 'weekly'" cols="12" md="4">
+                  <v-col v-if="schedule.frequency === 'weekly'" cols="6" md="4">
                     <v-select
                       v-model="schedule.dayOfWeek"
                       :items="dayOptions"
@@ -452,7 +452,7 @@
                       :disabled="!schedule.enabled"
                     ></v-select>
                   </v-col>
-                  <v-col cols="12" md="4">
+                  <v-col cols="6" md="4">
                     <v-text-field
                       v-model.number="schedule.retention"
                       type="number"
