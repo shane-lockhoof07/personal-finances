@@ -142,32 +142,15 @@
                     </template>
                   </reactive-bar-chart>
                 </v-row>
-                <v-row align="center">
-                  <v-col cols="12" sm="3" md="3" align="center">
-                    <div class="text-subtitle-1">Total Annual Income</div>
-                    <div class="text-h5">{{ formatCurrency(totalIncome) }}</div>
-                  </v-col>
-                  <v-col cols="12" sm="3" md="3" align="center">
-                    <div class="text-subtitle-1">Monthly Average</div>
-                    <div class="text-h5">
-                      {{ formatCurrency(averageIncome) }}
-                    </div>
-                  </v-col>
-                  <v-col cols="12" sm="3" md="3" align="center">
-                    <div class="text-subtitle-1">Highest Month</div>
-                    <div class="text-h5">{{ highestMonth }}</div>
-                    <div class="text-subtitle-2">
-                      {{ formatCurrency(highestIncome) }}
-                    </div>
-                  </v-col>
-                  <v-col cols="12" sm="3" md="3" align="center">
-                    <div class="text-subtitle-1">Lowest Month</div>
-                    <div class="text-h5">{{ lowestMonth }}</div>
-                    <div class="text-subtitle-2">
-                      {{ formatCurrency(lowestIncome) }}
-                    </div>
-                  </v-col>
-                </v-row>
+                <summary-stats
+                  class="mt-4"
+                  :stats="[
+                    { label: 'Total Annual Income', value: formatCurrency(totalIncome) },
+                    { label: 'Monthly Average', value: formatCurrency(averageIncome) },
+                    { label: 'Highest Month', value: highestMonth, detail: formatCurrency(highestIncome) },
+                    { label: 'Lowest Month', value: lowestMonth, detail: formatCurrency(lowestIncome) },
+                  ]"
+                />
               </v-card-text>
             </v-card>
           </v-col>
@@ -341,12 +324,14 @@ import ReactiveBarChart from "@/components/ReactiveBarChart.vue";
 import Rent from "@/components/Rent.vue";
 import MoneyTransfers from "@/components/MoneyTransfers.vue";
 import PresetEditDialog from "@/components/PresetEditDialog.vue";
+import SummaryStats from "@/components/SummaryStats.vue";
 import { useBreakpoints } from "@/composables/useBreakpoints";
 import { rollingByMonth, sumByYear } from "@/composables/transferAggregations";
 
 export default {
   name: "BigMoneyTransfers",
   components: {
+    SummaryStats,
     ReactiveBarChart,
     Rent,
     MoneyTransfers,

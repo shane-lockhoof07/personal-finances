@@ -203,9 +203,10 @@
           grid: {
             left: this.isMobile ? 4 : 16,
             right: this.isMobile ? 8 : 24,
-            bottom: this.isMobile ? 4 : 12,
-            // Six legend entries take two rows on a narrow desktop window.
-            top: this.isMobile ? 36 : 64,
+            // Room for the legend: six entries take two rows on a narrow
+            // desktop window.
+            bottom: this.isMobile ? 32 : 56,
+            top: this.isMobile ? 12 : 16,
             containLabel: true
           },
           xAxis: {
