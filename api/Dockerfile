@@ -21,12 +21,12 @@ RUN pip install --require-hashes --prefix=/install -r /tmp/requirements-reports.
 
 # ---- the Postgres 17 client (pg_dump, pg_restore) for backups ----
 FROM ${PYTHON_IMAGE} AS base
-# Security fixes released after the pinned base image: Debian packages, and
-# pip (hash-pinned, like every other Python package).
+# Security fixes released after the pinned base image: Debian packages. No
+# pip: the packages come from the deps stage, and pip (with the spare copy in
+# ensurepip) only brought old bundled libraries that scanners flag.
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/* \
-    && echo "pip==26.2 --hash=sha256:931c303696af6fa3417112103b1cad26890e5a07eccb5b99783700e33f2b8aad" > /tmp/pip.lock \
-    && pip install --no-cache-dir --require-hashes -r /tmp/pip.lock && rm /tmp/pip.lock
+    && python -m pip uninstall -y -q pip && rm -rf /usr/local/lib/python3*/ensurepip
 RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends ca-certificates curl gnupg; \
