@@ -27,12 +27,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build the API image
-        run: docker build -t finances-api api/
+        run: docker build -t finances-api api/ && docker build --target test -t finances-api-test api/
       - name: Tests
         run: |
           docker run --rm --network host --user 0 -v "$PWD/api:/app" -w /app \
             -e TEST_DATABASE_URL=postgresql://ci:ci@localhost:5432/finances \
-            finances-api sh ci-test.sh
+            finances-api-test sh ci-test.sh
       - name: Use the image, and start it again on its own database
         run: bash .github/older-version.sh finances-api=finances-api -- finances-api=finances-api
 

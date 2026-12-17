@@ -14,6 +14,11 @@ ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 COPY requirements.lock /tmp/
 RUN pip install --require-hashes --prefix=/install -r /tmp/requirements.lock
 
+# The test packages (CI only: the "test" target).
+FROM deps AS deps-test
+COPY requirements-dev.lock /tmp/
+RUN pip install --require-hashes --prefix=/install-test -r /tmp/requirements-dev.lock
+
 FROM ${PYTHON_IMAGE} AS deps-reports
 ENV PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 COPY requirements-reports.lock /tmp/
@@ -76,3 +81,10 @@ HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
 # No --proxy-headers: the client address comes from exactly FORWARDED_HOPS
 # trusted proxies (security/sessions.py), not whatever a client sends.
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--no-proxy-headers"]
+
+# ---- CI only: the API with its test packages (the image has no pip) ----
+FROM api AS test
+COPY --from=deps-test /install-test /usr/local
+
+# Default target: the API.
+FROM api
