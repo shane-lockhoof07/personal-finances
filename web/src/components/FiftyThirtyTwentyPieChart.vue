@@ -109,9 +109,13 @@ export default {
 
       const width = this.chart.getWidth();
       const heightPx = this.chart.getHeight();
+      // The full labels are often wider than their slices, so they go in a row
+      // below the pie and the slices carry only their percentage.
+      const legendHeight = 44;
+      const pieHeight = heightPx - legendHeight;
       const cx = width / 2;
-      const cy = heightPx / 2;
-      const maxR = Math.min(width, heightPx) / 2;
+      const cy = pieHeight / 2;
+      const maxR = Math.min(width, pieHeight) / 2;
 
       // Radii: a hole in the middle, the inner pie band, then the outer
       // over-extension band sitting on the rim. Leave a small fixed margin off
@@ -147,12 +151,26 @@ export default {
         });
       }
 
+      // Space the labels below the pie by their own widths: equal columns are
+      // too narrow for "Savings/Investments" on a small phone.
+      const legendItems = slices.map((slice) => {
+        const value = `${shortMoney(slice.value)} (${pctOf(slice.value).toFixed(1)}%)`;
+        const textWidth = Math.max(
+          echarts.format.getTextRect(slice.name, "bold 11px sans-serif").width,
+          echarts.format.getTextRect(value, "12px sans-serif").width,
+        );
+        return { value, textWidth };
+      });
+      const legendWidth = legendItems.reduce((sum, item) => sum + item.textWidth, 0);
+      const legendGap = Math.max(4, Math.min(40, (width - legendWidth) / slices.length));
+      let legendX = (width - legendWidth - legendGap * (slices.length - 1)) / 2;
+
       // Walk the slices clockwise from the top, recording each slice's start
       // angle so the outer ring can begin at the same place.
       let angleCursor = 0; // degrees clockwise from top
       const graphics = [];
 
-      for (const slice of slices) {
+      for (const [index, slice] of slices.entries()) {
         const sweep = (slice.pctShare / 100) * 360;
         const startDeg = angleCursor;
         const endDeg = angleCursor + sweep;
@@ -218,24 +236,39 @@ export default {
           });
         }
 
-        // Label at the slice mid-angle, just outside the inner pie. Skip
-        // negligible slices — their labels would all collapse onto the same
-        // angle and overlap into an unreadable pile (e.g. when one bucket is
-        // ~100% and the others are 0%).
-        if (sweep >= 8) {
+        const legendItem = legendItems[index];
+        graphics.push({
+          type: "text",
+          x: legendX + legendItem.textWidth / 2,
+          y: heightPx - legendHeight / 2,
+          style: {
+            text: `{name|${slice.name}}\n{value|${legendItem.value}}`,
+            align: "center",
+            verticalAlign: "middle",
+            rich: {
+              name: { fill: color, fontSize: 11, fontWeight: "bold", lineHeight: 16, align: "center" },
+              value: { fill: "#FFFFFF", fontSize: 12, lineHeight: 16, align: "center" },
+            },
+          },
+          z: 3,
+        });
+        legendX += legendItem.textWidth + legendGap;
+
+        // Percentage at the slice mid-angle, inside the inner pie. Skip slices
+        // too thin to hold it; the row below still lists them.
+        if (sweep >= 24) {
           const midDeg = startDeg + sweep / 2;
           const midRad = this.toRad(midDeg);
           const labelR = rInner * 0.72;
           // Same y-down convention as the sector angles (see toRad).
           const lx = cx + Math.cos(midRad) * labelR;
           const ly = cy + Math.sin(midRad) * labelR;
-          const dollars = shortMoney(slice.value);
           graphics.push({
             type: "text",
             x: lx,
             y: ly,
             style: {
-              text: `${slice.name}\n${dollars} (${truePct.toFixed(1)}%)`,
+              text: `${truePct.toFixed(1)}%`,
               textAlign: "center",
               textVerticalAlign: "middle",
               fill: "#FFFFFF",

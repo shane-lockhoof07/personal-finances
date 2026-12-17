@@ -73,19 +73,29 @@ export default {
       const totals = this.netWorthData.map(item => item.savings + item.investments);
 
       // In-bar values run vertically, so they fit a phone's narrow bars; a
-      // segment shorter than its label (about 46px of plot) shows none.
-      const plotHeight = Math.max(this.$refs.chart.clientHeight - 150, 100);
-      const minLabelled = (Math.max(...totals, 1) * 46) / plotHeight;
+      // segment shorter than its own label shows none. Both are measured as
+      // the chart draws, so the labels follow the axis scale and resizes.
+      const labelFontSize = this.narrow ? 10 : 11;
+      const labelFits = (value, text) => {
+        const height = Math.abs(
+          this.chart.convertToPixel({ yAxisIndex: 0 }, 0) -
+          this.chart.convertToPixel({ yAxisIndex: 0 }, value)
+        );
+        const { width } = echarts.format.getTextRect(text, `bold ${labelFontSize}px sans-serif`);
+        return height >= width + 4;
+      };
       const segmentLabel = {
         show: true,
         position: 'inside',
         rotate: 90,
         formatter: (params) => {
           const value = typeof params.value === 'object' ? params.value.value : params.value;
-          return value >= minLabelled ? shortMoney(value) : '';
+          if (!value) return '';
+          const text = shortMoney(value);
+          return labelFits(value, text) ? text : '';
         },
         color: '#1e1e1e',
-        fontSize: this.narrow ? 10 : 11,
+        fontSize: labelFontSize,
         fontWeight: 'bold'
       };
 
@@ -136,7 +146,7 @@ export default {
           }
         },
         grid: {
-          left: this.narrow ? 4 : 16,
+          left: this.narrow ? 4 : 36, // wide charts also fit the axis title
           right: this.narrow ? 8 : 24,
           bottom: 32,
           top: 56,

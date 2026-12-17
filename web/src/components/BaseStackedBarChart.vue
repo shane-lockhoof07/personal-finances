@@ -183,8 +183,8 @@
           grid: {
             left: this.isMobile ? 4 : 16,
             right: this.isMobile ? 8 : 24,
-            bottom: this.isMobile ? 4 : 12,
-            top: this.isMobile ? 36 : 48,
+            bottom: this.isMobile ? 32 : 40, // room for the legend
+            top: this.isMobile ? 12 : 16,
             containLabel: true
           },
           xAxis: {

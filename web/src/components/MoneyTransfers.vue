@@ -125,7 +125,7 @@
           {{ netMode === 'inflow' ? 'Net Inflow' : 'Net Outflow' }}
         </v-chip>
       </v-card-title>
-      <v-card-text>
+      <v-card-text class="pt-3">
         <v-row>
           <v-col cols="6" md="4">
             <v-autocomplete
@@ -209,20 +209,15 @@
             </v-table>
           </v-col>
         </v-row>
-        <v-row v-if="hasTransfers" class="mt-4">
-          <v-col cols="12" sm="4" align="center">
-            <div class="text-subtitle-1">Total Transfers</div>
-            <div class="text-h5">{{ formatCurrency(displayAmount(totalAmount)) }}</div>
-          </v-col>
-          <v-col cols="12" sm="4" align="center">
-            <div class="text-subtitle-1">Number of Transfers</div>
-            <div class="text-h5">{{ currentMonthTransfers.length }}</div>
-          </v-col>
-          <v-col cols="12" sm="4" align="center">
-            <div class="text-subtitle-1">Average Transfer</div>
-            <div class="text-h5">{{ formatCurrency(displayAmount(averageAmount)) }}</div>
-          </v-col>
-        </v-row>
+        <summary-stats
+          v-if="hasTransfers"
+          class="mt-6"
+          :stats="[
+            { label: 'Total Transfers', value: formatCurrency(displayAmount(totalAmount)) },
+            { label: 'Number of Transfers', value: currentMonthTransfers.length },
+            { label: 'Average Transfer', value: formatCurrency(displayAmount(averageAmount)) },
+          ]"
+        />
       </v-card-text>
     </v-card>
 
@@ -369,10 +364,12 @@
 import { shortMoney } from '@/composables/chartFormat';
 import ApiRequests from "@/api/requests";
 import PresetEditDialog from "@/components/PresetEditDialog.vue";
+import SummaryStats from "@/components/SummaryStats.vue";
 
 export default {
   name: "MoneyTransfers",
   components: {
+    SummaryStats,
     PresetEditDialog,
   },
   props: {

@@ -90,30 +90,15 @@
                 </template>
               </reactive-bar-chart>
             </v-row>
-            <v-row align="center">
-              <v-col cols="12" sm="3" md="3" align="center">
-                <div class="text-subtitle-1">Total Annual Rent</div>
-                <div class="text-h5">{{ formatCurrency(totalRent) }}</div>
-              </v-col>
-              <v-col cols="12" sm="3" md="3" align="center">
-                <div class="text-subtitle-1">Monthly Average</div>
-                <div class="text-h5">{{ formatCurrency(averageRent) }}</div>
-              </v-col>
-              <v-col cols="12" sm="3" md="3" align="center">
-                <div class="text-subtitle-1">Highest Month</div>
-                <div class="text-h5">{{ highestMonth }}</div>
-                <div class="text-subtitle-2">
-                  {{ formatCurrency(highestRent) }}
-                </div>
-              </v-col>
-              <v-col cols="12" sm="3" md="3" align="center">
-                <div class="text-subtitle-1">Lowest Month</div>
-                <div class="text-h5">{{ lowestMonth }}</div>
-                <div class="text-subtitle-2">
-                  {{ formatCurrency(lowestRent) }}
-                </div>
-              </v-col>
-            </v-row>
+            <summary-stats
+              class="mt-4"
+              :stats="[
+                { label: 'Total Annual Rent', value: formatCurrency(totalRent) },
+                { label: 'Monthly Average', value: formatCurrency(averageRent) },
+                { label: 'Highest Month', value: highestMonth, detail: formatCurrency(highestRent) },
+                { label: 'Lowest Month', value: lowestMonth, detail: formatCurrency(lowestRent) },
+              ]"
+            />
           </v-card-text>
         </v-card>
       </v-col>
@@ -288,6 +273,7 @@ import { shortMoney } from '@/composables/chartFormat';
 import ApiRequests from "@/api/requests";
 import ReactiveBarChart from "@/components/ReactiveBarChart.vue";
 import PresetEditDialog from "@/components/PresetEditDialog.vue";
+import SummaryStats from "@/components/SummaryStats.vue";
 import { rollingByMonth, sumByYear } from "@/composables/transferAggregations";
 
 import { useBreakpoints } from "@/composables/useBreakpoints";
@@ -315,6 +301,7 @@ export default {
   },
   name: "Rent",
   components: {
+    SummaryStats,
     ReactiveBarChart,
     PresetEditDialog,
   },

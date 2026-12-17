@@ -39,9 +39,12 @@ export function fullMoney(value, { cents = false } = {}) {
 
 /**
  * Legend settings that never wrap over the plot: one scrollable row on
- * phones, where several series names do not fit across.
+ * phones, where several series names do not fit across. It sits at the very
+ * bottom of the chart; `grid.bottom` must leave room for it (about 32px a
+ * row), or it covers the x-axis labels.
  */
-export function responsiveLegend(isMobile, legend) {
+export function responsiveLegend(isMobile, options) {
+  const legend = { bottom: 0, ...options }
   return isMobile
     ? {
         type: 'scroll',
