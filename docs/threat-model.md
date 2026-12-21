@@ -90,6 +90,17 @@ among existing categories, and it never changes a transaction by itself.
 - Nothing is imported until an admin maps the account to a card, chooses a
   first date and confirms the amount sign against a preview.
 
+### Phone notifications (ntfy)
+- An ntfy topic has no password: whoever knows its name can read it. Each
+  person's is random (about 124 bits), shown once, encrypted like AI keys
+  (bound to the user), covered by `cli.py reencrypt`, and scrubbed from logs;
+  send errors never carry the URL.
+- A notification says only how many transactions wait, never vendors,
+  amounts or categories, so a leaked topic or ntfy.sh itself learns little.
+- Members and admins only, for themselves; refused in the demo. Turning
+  them on or off is audited. `NTFY_URL` is set by the deployment, not typed
+  in the app, so it is not a server-side request path for users.
+
 ### Errors, logs, audit
 - Errors carry a generic message; details go to the API log. Validation
   errors name the field, not the submitted value.

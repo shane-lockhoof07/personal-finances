@@ -1,7 +1,7 @@
 # Deny everything, then allow exactly what the app needs:
 #
 #   browser -> ingress -> web:8080 -> api:8000 -> postgres:5432
-#                                            -> AI providers (443, public addresses)
+#                                            -> AI providers, ntfy.sh (443, public addresses)
 #   reports job -> postgres:5432, SMTP (587/465, public addresses)
 #   db-backup job -> postgres:5432
 #

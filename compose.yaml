@@ -40,6 +40,8 @@ services:
       FORWARDED_HOPS: "1"
       TIMEZONE: ${TIMEZONE:-UTC}
       SIMPLEFIN_SYNC_HOUR: ${SIMPLEFIN_SYNC_HOUR:-5}
+      NTFY_URL: ${NTFY_URL:-}
+      FINANCES_LINK: ${FINANCES_LINK:-}
       IMPORTS_DIR: /data/imports
       BACKUP_DIR: /data/backups
       HOME: /tmp

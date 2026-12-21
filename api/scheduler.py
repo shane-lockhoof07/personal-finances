@@ -4,6 +4,7 @@
 - The overnight AI pass: every 15 minutes, it runs if inside the window.
 - Expired sessions are pruned hourly.
 - Card transactions are fetched from SimpleFIN daily (a no-op with no connection).
+- Hourly, phone notifications for whoever chose that hour (notify.py).
 
 The monthly email report is not here: it is a CronJob (report_job.py) with
 its own image, because it needs a headless browser.
@@ -199,6 +200,28 @@ def run_simplefin_sync():
         conn.close()
 
 
+def run_notifications():
+    """Each person's daily "new transactions to categorize", at their hour."""
+    import notify
+
+    conn = db.connect()
+    try:
+        summary = notify.run_due(conn)
+        if summary["sent"] or summary["errors"]:
+            log.info("notifications: %s sent, %s failed", summary["sent"], summary["errors"])
+    except Exception:
+        log.exception("notifications failed")
+    finally:
+        conn.close()
+
+
+def _schedule_notifications_job():
+    # Minute 45: after the SimpleFIN fetch (minute 20 by default) and its
+    # category rules, so a notice counts only what still needs a person.
+    scheduler.add_job(run_notifications, _cron(minute=45), id="notifications",
+                      name="run_notifications", replace_existing=True)
+
+
 def start_scheduler():
     if config.settings.demo:
         log.info("scheduler: demo mode, only the nightly reset runs")
@@ -213,6 +236,7 @@ def start_scheduler():
     scheduler.start()
     _schedule_simplefin_job()
     _schedule_backup_job()
+    _schedule_notifications_job()
 
 
 def _schedule_simplefin_job():
@@ -230,6 +254,7 @@ def reschedule_all():
         return
     _schedule_simplefin_job()
     _schedule_backup_job()
+    _schedule_notifications_job()
 
 
 def stop_scheduler():

@@ -104,6 +104,26 @@ From a card's start date on, statement uploads skip that card's rows, and
 Settings > Linked accounts lists any likely duplicates. See
 [Linked accounts](docs/architecture.md#linked-accounts-simplefin) for how.
 
+### Phone notifications (optional)
+
+Members and admins can get a daily notification through
+[ntfy](https://ntfy.sh) when new transactions are waiting to be categorized:
+
+1. Install the ntfy app on your phone.
+2. In Settings > Account > Phone notifications, choose the hour and press
+   Turn on. Subscribe to the topic it shows (once) in the ntfy app, then press
+   Send a test.
+
+At that hour each day (in the app's time zone), you get "3 new transactions
+to categorize", with how many wait in all, if any arrived since your last
+notification, and nothing otherwise. Notifications carry counts only, never
+vendors or amounts. The topic is the secret: it is random, stored encrypted
+with `FIN_MASTER_KEYS`, and a new one can be made at any time. `NTFY_URL`
+points at a self-hosted ntfy server (default ntfy.sh), and `FINANCES_LINK`
+(the app's address as your phone reaches it) makes a tapped notification
+open Categorize. From the command line: `python cli.py ntfy-topic --username
+you`, `ntfy-test` and `ntfy-off`.
+
 ## How it is built
 
 | Part | Stack |

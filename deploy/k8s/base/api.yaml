@@ -65,6 +65,12 @@ spec:
             # daily SimpleFIN fetch (at SIMPLEFIN_SYNC_HOUR:20).
             - { name: TIMEZONE, value: "UTC" }
             - { name: SIMPLEFIN_SYNC_HOUR, value: "5" }
+            # Phone notifications (Settings > Account): the ntfy server
+            # (empty = ntfy.sh) and the app as a phone reaches it, so a
+            # tapped notification opens Categorize. A self-hosted ntfy inside
+            # the cluster needs its own egress rule in an overlay.
+            - { name: NTFY_URL, value: "" }
+            - { name: FINANCES_LINK, value: "" }
             - { name: IMPORTS_DIR, value: /data/imports }
             - { name: BACKUP_DIR, value: /data/backups }
             # Private hosts an AI provider may use (a LAN Ollama); the

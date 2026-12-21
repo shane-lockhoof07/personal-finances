@@ -17,6 +17,8 @@ PATTERNS = [
     # Credentials inside a URL (a SimpleFIN Access URL); the scheme is kept.
     re.compile(r"(?i)(https?://)()[^\s/@:]+:[^\s/@]+@"),
     re.compile(r"(?i)(x-api-key|api[_-]?key|authorization)(['\"]?\s*[:=]\s*['\"]?)[^\s'\",}&]{6,}"),
+    # An ntfy topic (notify.new_topic): whoever knows it can read it.
+    re.compile(r"\bfin-[a-z0-9]{24}\b"),
     # Our own stored ciphertexts are not secrets, but have no business in logs.
     re.compile(r"\bv\d+\.[A-Za-z0-9+/]{40,}={0,2}"),
 ]

@@ -5,7 +5,10 @@
     set-password --username U    asks twice, without echo (or --password-stdin)
     list-users
     new-master-key               a key for FIN_MASTER_KEYS
-    reencrypt                    re-seal stored AI keys and SimpleFIN access URLs with the newest master key
+    reencrypt                    re-seal stored secrets (AI keys, SimpleFIN URLs, ntfy topics) with the newest master key
+    ntfy-topic --username U [--hour H]   a new private ntfy topic for U; shown once
+    ntfy-off --username U        stop U's notifications
+    ntfy-test --username U       send U today's counts now
     export-labels [--out FILE]   category labels as JSON lines
     verify                       compare SOURCE_DATABASE_URL with DATABASE_URL, table by table
 """
@@ -116,26 +119,81 @@ def cmd_new_master_key(args) -> None:
 
 def cmd_reencrypt(args) -> None:
     from ai.config import key_context
+    from notify import topic_context
     from simplefin.sync import url_context
 
-    # (table, column, context for a row id): every secret the app stores.
+    # (table, key column, column, context for a row key): every secret the app stores.
     sealed_columns = [
-        ("ai_providers", "api_key_ciphertext", key_context),
-        ("simplefin_connections", "access_url_ciphertext", url_context),
+        ("ai_providers", "id", "api_key_ciphertext", key_context),
+        ("simplefin_connections", "id", "access_url_ciphertext", url_context),
+        ("notification_subscriptions", "user_id", "topic_ciphertext", topic_context),
     ]
     conn = db.connect()
     n = 0
     with conn, conn.cursor() as cur:
-        for table, column, context in sealed_columns:
-            cur.execute(f"SELECT id, {column} FROM {table} WHERE {column} IS NOT NULL")
+        for table, key, column, context in sealed_columns:
+            cur.execute(f"SELECT {key}, {column} FROM {table} WHERE {column} IS NOT NULL")
             for row_id, sealed in cur.fetchall():
                 if crypto.version_of(sealed) == crypto.current_version():
                     continue
                 plain = crypto.decrypt(sealed, context=context(row_id))
-                cur.execute(f"UPDATE {table} SET {column} = %s WHERE id = %s",
+                cur.execute(f"UPDATE {table} SET {column} = %s WHERE {key} = %s",
                             (crypto.encrypt(plain, context=context(row_id)), row_id))
                 n += 1
     print(f"re-encrypted {n} secret(s)")
+
+
+def _notify_user(cur, username: str) -> tuple[int, str]:
+    cur.execute("SELECT id, role FROM users WHERE lower(username) = %s", (username.strip().lower(),))
+    row = cur.fetchone()
+    if row is None:
+        sys.exit(f"No user {username}. list-users shows who exists.")
+    if row[1] == "viewer":
+        sys.exit(f"{username} is a viewer and can't categorize; notifications are for members and admins.")
+    return row[0], username.strip().lower()
+
+
+def cmd_ntfy_topic(args) -> None:
+    import notify
+
+    if not 0 <= args.hour <= 23:
+        sys.exit("--hour is 0-23")
+    conn = db.connect()
+    with conn, conn.cursor() as cur:
+        user_id, name = _notify_user(cur, args.username)
+        topic = notify.subscribe(cur, user_id, args.hour)
+        cur.execute(
+            "INSERT INTO audit_events (action, actor_id, detail) VALUES ('notifications.topic_created_cli', %s, %s)",
+            (user_id, json.dumps({"hour": args.hour})),
+        )
+    print(f"Subscribe to this topic in the ntfy app on {name}'s phone (server {notify.server()}):\n\n"
+          f"  {topic}\n\nIt is shown only now. Whoever knows it can read the notifications.\n"
+          f"Then: python cli.py ntfy-test --username {name}")
+
+
+def cmd_ntfy_off(args) -> None:
+    import notify
+
+    conn = db.connect()
+    with conn, conn.cursor() as cur:
+        user_id, name = _notify_user(cur, args.username)
+        print(f"notifications off for {name}" if notify.unsubscribe(cur, user_id) else f"{name} had none")
+
+
+def cmd_ntfy_test(args) -> None:
+    import notify
+
+    conn = db.connect()
+    with conn, conn.cursor() as cur:
+        user_id, name = _notify_user(cur, args.username)
+        sub = notify.subscription(cur, user_id)
+        if sub is None:
+            sys.exit(f"{name} has no topic: python cli.py ntfy-topic --username {name}")
+        try:
+            notify.send_test(cur, sub)
+        except notify.NotifyError as exc:
+            sys.exit(str(exc))
+    print("Sent. It doesn't count as today's notice.")
 
 
 def cmd_export_labels(args) -> None:
@@ -205,6 +263,13 @@ def main(argv=None) -> None:
     sub.add_parser("list-users")
     sub.add_parser("new-master-key")
     sub.add_parser("reencrypt")
+    p = sub.add_parser("ntfy-topic")
+    p.add_argument("--username", required=True)
+    p.add_argument("--hour", type=int, default=8)
+    p = sub.add_parser("ntfy-off")
+    p.add_argument("--username", required=True)
+    p = sub.add_parser("ntfy-test")
+    p.add_argument("--username", required=True)
     p = sub.add_parser("export-labels")
     p.add_argument("--out")
     sub.add_parser("verify")
@@ -216,6 +281,9 @@ def main(argv=None) -> None:
         "list-users": cmd_list_users,
         "new-master-key": cmd_new_master_key,
         "reencrypt": cmd_reencrypt,
+        "ntfy-topic": cmd_ntfy_topic,
+        "ntfy-off": cmd_ntfy_off,
+        "ntfy-test": cmd_ntfy_test,
         "export-labels": cmd_export_labels,
         "verify": cmd_verify,
     }[args.command](args)
