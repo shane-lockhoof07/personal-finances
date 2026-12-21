@@ -233,6 +233,9 @@
                 </v-card-actions>
               </v-card>
             </v-col>
+            <v-col v-if="canEdit" cols="12" md="6">
+              <NotificationSettings />
+            </v-col>
             <v-col v-if="aiUsage && aiUsage.enabled" cols="12" md="6">
               <v-card variant="outlined">
                 <v-card-title class="text-h6">
@@ -570,6 +573,7 @@ import UserAdmin from "@/components/UserAdmin.vue";
 import AiSettings from "@/components/AiSettings.vue";
 import LinkedAccounts from "@/components/LinkedAccounts.vue";
 import UpdatePanel from "@/components/UpdatePanel.vue";
+import NotificationSettings from "@/components/NotificationSettings.vue";
 
 export default {
   name: "Settings",
@@ -580,10 +584,11 @@ export default {
     AiSettings,
     LinkedAccounts,
     UpdatePanel,
+    NotificationSettings,
   },
   setup() {
-    const { username, displayName, role, isAdmin, logout, loadMe } = useAuth();
-    return { authUsername: username, displayName, role, isAdmin, logout, loadMe };
+    const { username, displayName, role, isAdmin, canEdit, logout, loadMe } = useAuth();
+    return { authUsername: username, displayName, role, isAdmin, canEdit, logout, loadMe };
   },
   data() {
     return {

@@ -51,6 +51,27 @@ class ApiRequests {
     return API.patch("/auth/account", data);
   }
 
+  // --- Your phone notifications (ntfy) ---
+  static getNotifications() {
+    return API.get("/notifications");
+  }
+
+  static turnOnNotifications(hour) {
+    return API.post("/notifications/ntfy", { hour });
+  }
+
+  static setNotificationHour(hour) {
+    return API.patch("/notifications", { hour });
+  }
+
+  static turnOffNotifications() {
+    return API.delete("/notifications");
+  }
+
+  static testNotification() {
+    return API.post("/notifications/test");
+  }
+
   static getMyAiUsage() {
     return API.get("/ai/usage");
   }

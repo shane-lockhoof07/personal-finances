@@ -17,7 +17,7 @@ never leaves the app's path.
 
 | Component | What it does |
 |---|---|
-| `api` | Every read and write, sign-in and roles, statement parsing, category suggestions, backups and restore, and a scheduler (backups, the overnight AI pass, session pruning). One replica: the scheduler and the login limits assume they are alone. |
+| `api` | Every read and write, sign-in and roles, statement parsing, category suggestions, backups and restore, and a scheduler (backups, the overnight AI pass, session pruning, the SimpleFIN fetch, ntfy notifications). One replica: the scheduler and the login limits assume they are alone. |
 | `web` | The Vue app, built at image build time and served by nginx as uid 101 on a read-only root, with a strict CSP (no third-party scripts or fonts). |
 | `postgres` | The app's own Postgres 17. The API connects as the `finances` role, which owns its database; the superuser password is used only by `initdb`. |
 | `reports` | A CronJob: every Friday it checks whether it is the first Friday of the month and, if so, renders the previous month's charts with headless Chromium and emails the report. The image carries its chart library, so rendering needs no network; the pod may reach only Postgres and SMTP. |

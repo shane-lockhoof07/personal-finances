@@ -80,6 +80,14 @@ class Settings:
     simplefin_sync_hour: int = field(default_factory=lambda: _int("SIMPLEFIN_SYNC_HOUR", 5))
     simplefin_sync_minute: int = 20
 
+    # --- Phone notifications (notify.py) ---
+    # The ntfy server. Each person turns notifications on in Settings > Account
+    # and subscribes to the private topic it shows them.
+    ntfy_url: str = field(default_factory=lambda: os.environ.get("NTFY_URL", "").strip() or "https://ntfy.sh")
+    # The app as a phone reaches it (https://host/finances/): a tapped
+    # notification opens Categorize. Optional.
+    finances_link: str = field(default_factory=lambda: os.environ.get("FINANCES_LINK", ""))
+
     def __post_init__(self):
         # What the deployment set, for when an admin's override is cleared.
         self.deploy_timezone = self.timezone
