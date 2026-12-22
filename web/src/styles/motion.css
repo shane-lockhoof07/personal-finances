@@ -1,0 +1,78 @@
+/*
+ * Experiment: motion to go with the glass look.
+ *
+ * - Pages fade and slide when you move between them (App.vue's .page
+ *   transition).
+ * - Tab labels slide in one after another when a page opens, and slide out
+ *   when it closes.
+ * - Charts (marked .chart-motion by plugins/chartMotion.js) sink and fade out
+ *   when their page or tab goes; the chart libraries draw them back in.
+ *
+ * Kept short (under 300ms out) so moving around still feels quick. Everything
+ * here is off for people who ask their device for less motion.
+ */
+
+/* Pages. */
+.page-enter-active {
+  transition: opacity 260ms ease-out, transform 260ms ease-out;
+}
+.page-leave-active {
+  transition: opacity 200ms ease-in, transform 200ms ease-in;
+}
+.page-enter-from {
+  opacity: 0;
+  transform: translateY(12px);
+}
+.page-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+/* Tab labels slide in from the left, one after another. */
+@keyframes tab-label-in {
+  from { opacity: 0; transform: translateX(-24px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes tab-label-out {
+  from { opacity: 1; transform: translateX(0); }
+  to   { opacity: 0; transform: translateX(24px); }
+}
+.v-tab .v-btn__content {
+  animation: tab-label-in 380ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.v-tab:nth-child(2) .v-btn__content { animation-delay: 60ms; }
+.v-tab:nth-child(3) .v-btn__content { animation-delay: 120ms; }
+.v-tab:nth-child(4) .v-btn__content { animation-delay: 180ms; }
+.v-tab:nth-child(n+5) .v-btn__content { animation-delay: 240ms; }
+
+.page-leave-active .v-tab .v-btn__content {
+  animation: tab-label-out 180ms ease-in both;
+}
+.page-leave-active .v-tab:nth-child(2) .v-btn__content { animation-delay: 20ms; }
+.page-leave-active .v-tab:nth-child(n+3) .v-btn__content { animation-delay: 40ms; }
+
+/* Charts leaving: with their page, or with their tab (Vuetify's window
+   transitions, both directions). */
+@keyframes chart-out {
+  from { opacity: 1; transform: scale(1) translateY(0); }
+  to   { opacity: 0; transform: scale(0.94) translateY(16px); }
+}
+.page-leave-active .chart-motion,
+.v-window-x-transition-leave-active .chart-motion,
+.v-window-x-reverse-transition-leave-active .chart-motion,
+.v-window-y-transition-leave-active .chart-motion,
+.v-window-y-reverse-transition-leave-active .chart-motion {
+  animation: chart-out 200ms ease-in both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-enter-active,
+  .page-leave-active {
+    transition: none;
+  }
+  .v-tab .v-btn__content,
+  .page-leave-active .v-tab .v-btn__content,
+  .chart-motion {
+    animation: none !important;
+  }
+}

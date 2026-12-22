@@ -1,0 +1,149 @@
+/*
+ * Experiment: a frosted-glass look over the dark theme.
+ *
+ * Only CSS: a gradient behind the app, and the surfaces Vuetify paints solid
+ * (cards, tables, the app bar, drawer, menus and dialogs) made translucent
+ * with a blur, so the gradient shows through softly. Remove the import in
+ * plugins/vuetify.js to go back to the plain theme.
+ */
+
+/* The backdrop. Drawn with CSS, not an image, so nothing is fetched (CSP).
+   Fixed, so cards scroll over it rather than with it. */
+.v-application {
+  background:
+    radial-gradient(ellipse 60% 50% at 10% 0%, rgba(80, 200, 120, 0.35), transparent 70%),
+    radial-gradient(ellipse 50% 45% at 95% 20%, rgba(60, 110, 220, 0.30), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 50% 100%, rgba(150, 70, 200, 0.25), transparent 70%),
+    #0d1117 !important;
+  background-attachment: fixed !important;
+}
+
+/* Shared glass surface. Kept dark enough (about 55% opaque) that figures
+   stay readable where the gradient is brightest. */
+.v-card,
+.v-table,
+.v-expansion-panel,
+.v-list:not(.v-navigation-drawer .v-list),
+.v-sheet:not(.v-app-bar):not(.v-navigation-drawer):not(.v-list) {
+  background-color: rgba(28, 32, 40, 0.55) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+}
+
+.v-card,
+.v-expansion-panel {
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35) !important;
+}
+.v-card {
+  border-radius: 16px !important;
+}
+
+/* A card or table inside a card would stack two blurs and two tints:
+   let the outer one do the work. */
+.v-card .v-card,
+.v-card .v-table,
+.v-card .v-sheet,
+.v-card .v-list,
+.v-expansion-panel .v-table {
+  background-color: transparent !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none !important;
+}
+
+/* App bar and drawer: the App.vue colour attributes set an inline colour,
+   hence !important. A green tint keeps the household's green. */
+.v-app-bar.v-toolbar {
+  background-color: rgba(4, 99, 7, 0.45) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.10);
+}
+.v-navigation-drawer {
+  background-color: rgba(18, 22, 28, 0.55) !important;
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+}
+
+/* Menus, selects and dialogs float over other content: a bit more opaque,
+   so the text behind them does not compete. */
+.v-overlay__content > .v-card,
+.v-overlay__content > .v-list,
+.v-overlay__content > .v-sheet {
+  background-color: rgba(24, 28, 36, 0.82) !important;
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+
+/* Table header and row hover, lighter than Vuetify's solid fills. */
+.v-table > .v-table__wrapper > table > thead > tr > th {
+  background-color: rgba(255, 255, 255, 0.04) !important;
+}
+.v-table > .v-table__wrapper > table > tbody > tr:hover > td {
+  background-color: rgba(255, 255, 255, 0.05);
+}
+
+/* Phones: blur is costly to repaint while scrolling, so use less. */
+@media (max-width: 599px) {
+  .v-card,
+  .v-table,
+  .v-expansion-panel {
+    -webkit-backdrop-filter: blur(8px);
+    backdrop-filter: blur(8px);
+  }
+}
+
+/* Browsers without backdrop-filter, and people who ask for less
+   transparency, get solid surfaces instead of see-through ones. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .v-card, .v-table, .v-expansion-panel, .v-navigation-drawer {
+    background-color: rgb(28, 32, 40) !important;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .v-card, .v-table, .v-expansion-panel, .v-navigation-drawer, .v-app-bar.v-toolbar {
+    background-color: rgb(28, 32, 40) !important;
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+/* Tab bars: frosted, but still white, with their dark labels. Each page sets
+   bg-color="#ccccccff" inline, hence !important. White at this opacity still
+   reads as white over the dark backdrop, with the glows softly showing. */
+.v-tabs.v-slide-group {
+  background-color: rgba(255, 255, 255, 0.82) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.25);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .v-tabs.v-slide-group,
+  .v-row:has(.year-selector) {
+    background-color: rgb(255, 255, 255) !important;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Big Money Transfers puts a year picker beside its tab bar, in the same
+   grey. Frosting the two separately left a seam between them, so the row
+   behind both is frosted as one strip and the tabs and picker are clear. */
+.v-row:has(.year-selector) {
+  background-color: rgba(255, 255, 255, 0.82);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.6);
+  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.25);
+}
+.v-row:has(.year-selector) .v-tabs.v-slide-group,
+.v-row:has(.year-selector) .year-selector .v-field {
+  background-color: transparent !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-bottom: 0;
+  box-shadow: none;
+}

@@ -11,6 +11,7 @@
 <template>
   <div :style="{ height: height }" class="chart-container">
     <v-chart
+      v-chart-motion
       ref="chart"
       class="chart"
       :option="chartOption"

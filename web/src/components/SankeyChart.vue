@@ -1,6 +1,6 @@
 <template>
   <div class="chart-container" :style="{ height }">
-    <div ref="chart" class="chart"></div>
+    <div ref="chart" v-chart-motion class="chart"></div>
   </div>
 </template>
 
