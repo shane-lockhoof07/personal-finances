@@ -5,7 +5,7 @@
       <v-card flat>
         <v-card-text class="px-0 px-sm-4">
           <div class="chart-container">
-            <canvas ref="pieChartCanvas"></canvas>
+            <canvas ref="pieChartCanvas" v-chart-motion></canvas>
           </div>
           <div v-if="!hasData" class="text-center pa-4">
             No data available to display

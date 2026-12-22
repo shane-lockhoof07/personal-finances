@@ -9,6 +9,7 @@
         </slot>
       </div>
       <v-chart
+        v-chart-motion
         v-else
         ref="chart"
         :key="chartKey"

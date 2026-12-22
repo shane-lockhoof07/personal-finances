@@ -75,7 +75,15 @@
     </v-navigation-drawer>
 
     <v-main>
-      <router-view />
+      <!-- The wrapper gives the transition one element to move: several
+           pages have more than one root (a tab bar and its window). -->
+      <router-view v-slot="{ Component, route: viewRoute }">
+        <transition name="page" mode="out-in">
+          <div :key="viewRoute.name">
+            <component :is="Component" />
+          </div>
+        </transition>
+      </router-view>
     </v-main>
 
     <v-snackbar v-model="notice.show" color="warning" :timeout="4000">
