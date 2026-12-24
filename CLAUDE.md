@@ -45,7 +45,9 @@ roles, files, AI or linked accounts.
   a green run without one has tested nothing. Say so in the PR; CI runs them on Postgres 17.
   Locally: `TEST_DATABASE_URL=postgresql://... python -m pytest -q tests`.
 - `web/`: `npm ci`, `npm run build`. There are no frontend tests: say what you checked by
-  hand and what you could not (how it looks on a phone).
+  hand and what you could not (how it looks on a phone). A PR that changes `web/`
+  gets before/after screenshots of the demo in a comment (`.github/screenshots/`); a new view
+  needs adding to `pages.json` there.
 
 ## Style
 

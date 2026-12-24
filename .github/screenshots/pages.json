@@ -1,0 +1,47 @@
+{
+  "_comment": "Pages the screenshot workflow can take. A page is taken when its 'view', anything the view imports, or one of its 'files' (a path, or a folder ending in /) changed. 'click' presses the button, tab or link with that exact text first, or each in a list in turn; 'css=...' for anything else. 'wide' adds a 1280px shot. 'default' is used when a 'global' file, which every page uses, changed.",
+  "default": ["spending", "net-worth"],
+  "max": 3,
+  "src": "web/src/",
+  "global": [
+    "web/src/App.vue",
+    "web/src/main.js",
+    "web/src/plugins/",
+    "web/src/router/",
+    "web/src/styles/",
+    "web/index.html",
+    "web/package.json",
+    "web/package-lock.json",
+    "web/vite.config.mjs"
+  ],
+  "signIn": {
+    "path": "/_api/auth/login",
+    "headers": {"X-Requested-With": "fetch"},
+    "accounts": {
+      "default": {"username": "jordan", "password": "try-the-demo"}
+    }
+  },
+  "pages": [
+    {"name": "spending", "route": "/", "view": "web/src/pages/SpendingInfoView.vue", "wide": true},
+    {"name": "year-to-date", "route": "/", "view": "web/src/components/YearToDateSpending.vue", "click": "Year to Date", "wide": true},
+    {"name": "relative-to-income", "route": "/", "view": "web/src/components/RelativeToIncome.vue", "click": "Relative to Income", "wide": true},
+    {"name": "categorize", "route": "/catTransactions", "view": "web/src/pages/CatTransactions.vue", "wide": true},
+    {"name": "rules", "route": "/catTransactions", "view": "web/src/components/CategoryRules.vue", "click": "css=[role=tab]:has-text(\"Rules\")", "wide": true},
+    {"name": "transfers", "route": "/bigMoneyTransfers", "view": "web/src/pages/BigMoneyTransfers.vue", "wide": true},
+    {"name": "rent", "route": "/bigMoneyTransfers", "view": "web/src/components/Rent.vue", "click": "Rent"},
+    {"name": "money-transfers", "route": "/bigMoneyTransfers", "view": "web/src/components/MoneyTransfers.vue", "click": "Money Transfers", "wide": true},
+    {"name": "net-worth", "route": "/netWorth", "view": "web/src/pages/NetWorth.vue", "wide": true},
+    {"name": "prediction", "route": "/netWorth", "view": "web/src/components/NetWorthPrediction.vue", "click": "css=[role=tab]:has-text(\"Prediction\")", "wide": true},
+    {"name": "retirement", "route": "/netWorth", "view": "web/src/components/RetirementCalculator.vue", "click": "css=[role=tab]:has-text(\"Retirement\")", "wide": true},
+    {"name": "vesting", "route": "/netWorth", "view": "web/src/components/StockVesting.vue", "click": "css=[role=tab]:has-text(\"Vesting\")", "wide": true},
+    {"name": "statements", "route": "/netWorth", "view": "web/src/components/AnnualFinancialStatements.vue", "click": "css=[role=tab]:has-text(\"Statements\")", "wide": true},
+    {"name": "budget", "route": "/budget", "view": "web/src/pages/Budget.vue", "wide": true},
+    {"name": "money-schedule", "route": "/budget", "view": "web/src/components/MoneySchedule.vue", "click": "Money Schedule", "wide": true},
+    {"name": "reports", "route": "/reports", "view": "web/src/pages/Reports.vue", "wide": true},
+    {"name": "settings", "route": "/settings", "view": "web/src/pages/Settings.vue"},
+    {"name": "settings-users", "route": "/settings", "view": "web/src/components/UserAdmin.vue", "click": "Users"},
+    {"name": "settings-ai", "route": "/settings", "view": "web/src/components/AiSettings.vue", "click": "AI"},
+    {"name": "settings-linked", "route": "/settings", "view": "web/src/components/LinkedAccounts.vue", "click": "Linked accounts"},
+    {"name": "settings-update", "route": "/settings", "view": "web/src/components/UpdatePanel.vue", "click": "Updates"}
+  ]
+}
