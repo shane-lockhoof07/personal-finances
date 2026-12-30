@@ -210,3 +210,13 @@ def test_rule_suggestions_do_not_slow_down_with_a_chains_stores(conn):
         found = category_rules.suggest_rules(cur)
     assert [(s["pattern"], s["category"], s["support"]) for s in found] == [("corner cafe", "coffee", 2000)]
     assert time.monotonic() - started < 5
+
+
+def test_a_database_restart_does_not_fail_the_next_requests(member, conn):
+    assert member.get("/budget").status_code == 200
+    with conn.cursor() as cur:
+        cur.execute("SELECT count(pg_terminate_backend(pid)) FROM pg_stat_activity"
+                    " WHERE datname = current_database() AND pid <> pg_backend_pid()")
+        assert cur.fetchone()[0] >= 4
+    time.sleep(0.2)
+    assert [member.get("/budget").status_code for _ in range(5)] == [200] * 5
