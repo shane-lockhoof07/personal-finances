@@ -17,6 +17,7 @@ from dateutil.relativedelta import relativedelta
 from psycopg2.extras import execute_values
 
 import category_rules
+from ai import suggestions
 from routers.investments import get_investments_for_month, monthly_investments
 from scripts import db
 
@@ -164,6 +165,20 @@ def test_investments_lookup_matches_the_query(conn):
             for year in (2023, 2024, 2025, 2026):
                 for month in range(1, 13):
                     assert lookup(year, month) == get_investments_for_month(cur, year, month), (year, month)
+
+
+def test_history_suggests_what_reading_every_row_suggested(ledger, conn):
+    exact, similar = {}, {}
+    for r in sorted((r for r in ledger if r["category"]), key=lambda r: (r["date"], r["id"])):
+        exact[r["vendor"].lower()] = similar[suggestions.normalize_vendor(r["vendor"])] = r["category"]
+    with db.pooled() as c:
+        suggestions.suggest_from_history(c)
+    with conn.cursor() as cur:
+        cur.execute("SELECT t.vendor, s.category FROM category_suggestions s JOIN transactions t ON t.id = s.transaction_id")
+        rows = cur.fetchall()
+    assert rows
+    for vendor, category in rows:
+        assert category == exact.get(vendor.lower(), similar[suggestions.normalize_vendor(vendor)])
 
 
 def test_the_pages_do_not_query_per_month_or_category(ledger, member, monkeypatch):
