@@ -295,7 +295,6 @@ export default {
       specificMonthLoading: false,
       specificMonthCache: {},
       specificMonthNet: 0,
-      spendingByMonth: [{ month: { category: "", spending: 0, budget: 0 } }],
       spendingLastMonth: [{ category: "", spending: 0, budget: 0 }],
       spendingLoading: false,
       spendingPast30: [{ category: "", spending: 0, budget: 0 }],
@@ -341,10 +340,6 @@ export default {
     }
     if (this.spendingLastMonth.length == 1) {
       this.getSpendingLastMonthCategorized();
-      this.spendingLoading = true;
-    }
-    if (this.spendingByMonth.length == 1) {
-      this.getSpendingByMonth();
       this.spendingLoading = true;
     }
   },
@@ -429,11 +424,6 @@ export default {
           budget: amount[1],
         })
       );
-      this.spendingLoading = false;
-    },
-
-    async getSpendingByMonth() {
-      const response = await ApiRequests.getSpendingLastMonthCategorized();
       this.spendingLoading = false;
     },
 
