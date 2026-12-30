@@ -4,6 +4,19 @@ const UNITS = [
   { size: 1e3, suffix: 'k' },
 ]
 
+// Number formatters, kept: toLocaleString makes a new one on every call, and a
+// chart formats every label, some of them several times.
+const formatters = {}
+function formatNumber (value, digits, options) {
+  const key = `${digits}${options ? options.currency : ''}`
+  formatters[key] ??= new Intl.NumberFormat('en-US', {
+    ...options,
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  })
+  return formatters[key].format(value)
+}
+
 /**
  * Money shortened to three significant figures, so figures stay narrow on a
  * phone: $20,000,000 -> $20.0M, $158,251 -> $158k, $15,820 -> $15.8k,
@@ -20,7 +33,7 @@ export function shortMoney(value, { cents = false } = {}) {
     if (rounded >= size) return `${sign}$${(rounded / size).toPrecision(3)}${suffix}`
   }
   const digits = cents && abs % 1 ? 2 : 0
-  return `${sign}$${abs.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits })}`
+  return `${sign}$${formatNumber(abs, digits)}`
 }
 
 /** Axis tick labels for money: the same short form. */
@@ -28,13 +41,7 @@ export const compactMoney = (value) => shortMoney(value)
 
 /** The exact amount, for tooltips and anywhere every dollar matters. */
 export function fullMoney(value, { cents = false } = {}) {
-  const digits = cents ? 2 : 0
-  return (Number(value) || 0).toLocaleString('en-US', {
-    style: 'currency',
-    currency: 'USD',
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  })
+  return formatNumber(Number(value) || 0, cents ? 2 : 0, { style: 'currency', currency: 'USD' })
 }
 
 /**
