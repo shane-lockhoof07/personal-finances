@@ -54,6 +54,22 @@ def get_investments_for_month(cur, year: int, month: int) -> float:
     return float(row["amount"] if isinstance(row, dict) else row[0])
 
 
+def monthly_investments(cur):
+    """get_investments_for_month for callers that need many months: reads the
+    history once and returns lookup(year, month) -> float."""
+    history = _fetch_history(cur)
+
+    def lookup(year: int, month: int) -> float:
+        amount = float(DEFAULT_INVESTMENTS)
+        for change in history:  # oldest first
+            if (change["start_year"], change["start_month"]) > (year, month):
+                break
+            amount = change["amount"]
+        return amount
+
+    return lookup
+
+
 def _validate(data):
     """Coerce and bounds-check an incoming history payload."""
     start_year = int(data["start_year"])

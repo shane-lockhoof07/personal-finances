@@ -4,7 +4,7 @@ from datetime import datetime
 import psycopg2
 from fastapi import APIRouter, Depends
 from psycopg2.extras import RealDictCursor
-from routers.investments import get_investments_for_month
+from routers.investments import monthly_investments
 from routers.settings import get_setting
 from scripts.db import (
     IGNORED_CATEGORY_SUBQUERY,
@@ -228,15 +228,16 @@ def get_specific_month_spending(month: int, year: str, conn=Depends(get_db_conne
 def get_spending_year_to_date(conn=Depends(get_db_connection)):
     with conn.cursor(cursor_factory=RealDictCursor) as cur:
         statement = f"""
-            SELECT year, month, category, amount
+            SELECT year, month, SUM(amount) AS amount
             FROM transactions
             WHERE category NOT IN ('payments', 'work') AND category != '' AND category IS NOT NULL
               AND {IGNORED_CATEGORY_SUBQUERY}
+            GROUP BY year, month
             ORDER BY year, month
         """
         cur.execute(statement)
 
-        transactions = cur.fetchall()
+        monthly_totals = cur.fetchall()
 
         cur.execute(f"""
             SELECT c.name, b.amount as budget_amount
@@ -267,8 +268,8 @@ def get_spending_year_to_date(conn=Depends(get_db_connection)):
 
         # Get all years from transactions
         years_in_data = set()
-        for trans in transactions:
-            years_in_data.add(int(trans["year"]))
+        for row in monthly_totals:
+            years_in_data.add(int(row["year"]))
 
         # Include current year even if no transactions yet
         years_in_data.add(current_year)
@@ -287,14 +288,8 @@ def get_spending_year_to_date(conn=Depends(get_db_connection)):
                     output[year_str][month_name][1] = round(net, 0)
 
         # Add spending data
-        for trans in transactions:
-            comp_year = str(trans["year"])
-            comp_month = month_dict[trans["month"]]
-            category = trans["category"]
-            amount = float(trans["amount"])
-
-            if category != "payments" and category != "work":
-                output[comp_year][comp_month][0] += amount
+        for row in monthly_totals:
+            output[str(row["year"])][month_dict[row["month"]]][0] = float(row["amount"])
 
         # Calculate averages (exclude current month from average calculation)
         for year_str in output:
@@ -337,11 +332,11 @@ def get_spending_categorized(conn=Depends(get_db_connection)):
             base[cat["name"]] = [0, cat["budget"] or 0]
 
         cur.execute(f"""
-            SELECT year, extract(month from date) as month_num, to_char(date, 'Month') as month_name,
-                   category, amount
+            SELECT year, extract(month from date) as month_num, category, SUM(amount) AS amount
             FROM transactions
             WHERE category NOT IN ('payments', 'housing') AND category != '' AND category IS NOT NULL
               AND {IGNORED_CATEGORY_SUBQUERY}
+            GROUP BY year, month_num, category
             ORDER BY year, month_num
         """)
 
@@ -360,9 +355,10 @@ def get_spending_categorized(conn=Depends(get_db_connection)):
 
         for trans in transactions:
             year = str(trans["year"])
-            month_name = trans["month_name"].strip()
+            month_name = calendar.month_name[int(trans["month_num"])]
             category = trans["category"]
-            amount = float(trans["amount"])
+            # Decimal, so a year's sum stays exact until it is divided below.
+            amount = trans["amount"]
 
             if year not in output:
                 output[year] = {k: list(v) for k, v in base.items()}
@@ -377,6 +373,7 @@ def get_spending_categorized(conn=Depends(get_db_connection)):
 
         for year in output:
             for category in output[year]:
+                output[year][category][0] = float(output[year][category][0])
                 if len(months[year]) > 0:
                     output[year][category][0] = output[year][category][0] / len(months[year])
                 output[year][category][0] = round(output[year][category][0], 0)
@@ -389,12 +386,11 @@ def get_spending_relative_to_income(conn=Depends(get_db_connection)):
     with conn.cursor(cursor_factory=RealDictCursor) as cur:
         income_cutoff = float(get_setting(cur, "spending.incomeCutoff"))
         cur.execute(f"""
-            SELECT year, extract(month from date) as month_num, to_char(date, 'Month') as month_name,
-                   category, amount
+            SELECT year, extract(month from date) as month_num, SUM(amount) AS amount
             FROM transactions
             WHERE category NOT IN ('payments', 'work') AND category != '' AND category IS NOT NULL
               AND {IGNORED_CATEGORY_SUBQUERY}
-            ORDER BY year, month_num
+            GROUP BY year, month_num
         """)
 
         transactions = cur.fetchall()
@@ -422,6 +418,7 @@ def get_spending_relative_to_income(conn=Depends(get_db_connection)):
 
         current_year = datetime.now().year
         years = list(range(2025, current_year + 1))
+        investments_for = monthly_investments(cur)
 
         # Build output structure with month-specific investments
         for year in years:
@@ -433,7 +430,7 @@ def get_spending_relative_to_income(conn=Depends(get_db_connection)):
                     "month": month,
                     "disposableIncome": 0,
                     "extraIncome": 0,
-                    "investments": get_investments_for_month(cur, year, month_num),
+                    "investments": investments_for(year, month_num),
                     "spending": 0,
                     "moneyTransfers": 0,
                     "rent": 0,
@@ -443,12 +440,8 @@ def get_spending_relative_to_income(conn=Depends(get_db_connection)):
 
         for trans in transactions:
             year = str(trans["year"])
-            month_name = trans["month_name"].strip()
-            category = trans["category"]
-            amount = float(trans["amount"])
-
-            if year in output and category != "payments" and category != "work":
-                output[year][month_name]["spending"] += amount
+            if year in output:
+                output[year][month_dict[int(trans["month_num"])]]["spending"] = float(trans["amount"])
 
         for transfer in transfers:
             year = str(transfer["year"])
@@ -556,12 +549,11 @@ def get_spending_past_12_months(conn=Depends(get_db_connection)):
 
         # Get transactions for the date range
         cur.execute(f"""
-            SELECT year, extract(month from date) as month_num, to_char(date, 'Month') as month_name,
-                   category, amount
+            SELECT year, extract(month from date) as month_num, SUM(amount) AS amount
             FROM transactions
             WHERE category NOT IN ('payments', 'work') AND category != '' AND category IS NOT NULL
               AND {IGNORED_CATEGORY_SUBQUERY}
-            ORDER BY year, month_num
+            GROUP BY year, month_num
         """)
         transactions = cur.fetchall()
 
@@ -581,9 +573,10 @@ def get_spending_past_12_months(conn=Depends(get_db_connection)):
 
         # Initialize output for each month in range with year-specific investments
         output = []
+        investments_for = monthly_investments(cur)
         for year, month_num in months_in_range:
             month_name = calendar.month_name[month_num]
-            investments = get_investments_for_month(cur, year, month_num)
+            investments = investments_for(year, month_num)
             output.append(
                 {
                     "month": f"{month_name[:3]} {year}",  # "Jan 2025" format
@@ -608,8 +601,8 @@ def get_spending_past_12_months(conn=Depends(get_db_connection)):
             month_num = int(trans["month_num"])
             key = (year, month_num)
 
-            if key in month_lookup and trans["category"] not in ("payments", "work"):
-                month_lookup[key]["spending"] += float(trans["amount"])
+            if key in month_lookup:
+                month_lookup[key]["spending"] = float(trans["amount"])
 
         # Populate transfers
         for transfer in transfers:
