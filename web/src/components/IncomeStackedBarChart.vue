@@ -15,6 +15,7 @@
   
   <script>
   // Import ECharts and Vue ECharts
+  import '@/plugins/echarts'
   import VChart from 'vue-echarts'
   import { useBreakpoints } from '@/composables/useBreakpoints'
   import { compactMoney, responsiveLegend } from '@/composables/chartFormat'

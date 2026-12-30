@@ -16,9 +16,12 @@
   </template>
   
   <script>
-  import Chart from 'chart.js/auto';
+  import { ArcElement, Chart, DoughnutController, Legend, PieController, Tooltip } from 'chart.js';
   import { useBreakpoints } from '@/composables/useBreakpoints';
   import { createTapGate, isTouchScreen } from '@/composables/tapToOpen';
+
+  // What pie and doughnut charts need; 'chart.js/auto' registers every chart type.
+  Chart.register(ArcElement, DoughnutController, Legend, PieController, Tooltip);
 
   export default {
     name: 'PieChart',

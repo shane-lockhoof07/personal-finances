@@ -11,7 +11,7 @@
 </template>
 
 <script>
-import * as echarts from "echarts";
+import * as echarts from "@/plugins/echarts";
 import { shortMoney } from "@/composables/chartFormat";
 
 export default {

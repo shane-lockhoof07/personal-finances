@@ -21,30 +21,10 @@
   </template>
   
   <script>
-  import { use } from "echarts/core";
-  import { BarChart } from "echarts/charts";
-  import {
-    TitleComponent,
-    TooltipComponent,
-    GridComponent,
-    LegendComponent,
-    DataZoomComponent
-  } from "echarts/components";
-  import { CanvasRenderer } from "echarts/renderers";
+  import "@/plugins/echarts";
   import VChart from "vue-echarts";
   import { createTapGate, tapHint } from "@/composables/tapToOpen";
   import { compactMoney } from "@/composables/chartFormat";
-  
-  // Register necessary ECharts components
-  use([
-    BarChart,
-    TitleComponent,
-    TooltipComponent,
-    GridComponent,
-    LegendComponent,
-    DataZoomComponent,
-    CanvasRenderer
-  ]);
   
   export default {
     name: "ReactiveBarChart",
