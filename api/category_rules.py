@@ -23,6 +23,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from functools import cache
 
 from psycopg2.extras import RealDictCursor
 
@@ -247,6 +248,9 @@ def suggest_rules(cur) -> list[dict]:
     for text in by_text:
         by_first[text.split()[0]].append(text)
 
+    # Cached: every store of a chain ("corner cafe 12", "corner cafe 47")
+    # tries the same pattern, and each try reads all of the chain's texts.
+    @cache
     def evaluate(pattern: str) -> dict | None:
         counts: Counter = Counter()
         latest = (None, None)  # (date, category)

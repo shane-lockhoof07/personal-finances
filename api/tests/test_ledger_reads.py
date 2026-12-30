@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import calendar
 import random
+import time
 import uuid
 from collections import defaultdict
 from datetime import date
@@ -15,6 +16,7 @@ import pytest
 from dateutil.relativedelta import relativedelta
 from psycopg2.extras import execute_values
 
+import category_rules
 from routers.investments import get_investments_for_month, monthly_investments
 from scripts import db
 
@@ -178,3 +180,18 @@ def test_the_pages_do_not_query_per_month_or_category(ledger, member, monkeypatc
         ran.clear()
         assert member.get(url).status_code == 200
         assert len(ran) <= most, f"{url}: {len(ran)} queries"
+
+
+def test_rule_suggestions_do_not_slow_down_with_a_chains_stores(conn):
+    """Each store of a chain once re-read all the chain's texts: 2,000 stores
+    took over 20 seconds. Generous, so that a busy machine does not fail it."""
+    rows = [(str(uuid.uuid4()), date(2026, 1, 1), 5, f"CORNER CAFE {i}", "coffee", 0) for i in range(2000)]
+    with conn.cursor() as cur:
+        execute_values(cur, "INSERT INTO transactions (id, date, amount, vendor, category, line_id) VALUES %s", rows)
+    from psycopg2.extras import RealDictCursor
+
+    with db.pooled() as c, c.cursor(cursor_factory=RealDictCursor) as cur:
+        started = time.monotonic()
+        found = category_rules.suggest_rules(cur)
+    assert [(s["pattern"], s["category"], s["support"]) for s in found] == [("corner cafe", "coffee", 2000)]
+    assert time.monotonic() - started < 5
