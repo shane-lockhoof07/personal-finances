@@ -10,6 +10,7 @@ import uuid
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import JSONResponse
 from psycopg2.extras import RealDictCursor
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
@@ -65,9 +66,22 @@ def get_uncategorized_transactions(conn=Depends(get_db_connection)):
 
 @router.get("/transactions", dependencies=[VIEWER])
 def get_all_transactions(conn=Depends(get_db_connection)):
-    with conn.cursor(cursor_factory=RealDictCursor) as cur:
-        cur.execute(f"SELECT {COLUMNS} FROM transactions ORDER BY date DESC")
-        return {"transactions": cur.fetchall()}
+    """The whole ledger, newest first.
+
+    Returned as a finished response with plain JSON types from SQL: FastAPI's
+    encoder walks every value of every row in Python, on the event loop, and
+    holds up every other request while it does.
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, card_issuer, card_family, to_char(date, 'YYYY-MM-DD') AS date, month, day, year,
+                   amount::float8 AS amount, vendor, category, line_id, category_rule_id
+            FROM transactions ORDER BY transactions.date DESC
+            """
+        )
+        names = [c.name for c in cur.description]
+        return JSONResponse({"transactions": [dict(zip(names, row)) for row in cur]})
 
 
 @router.post("/transactions", dependencies=[MEMBER])

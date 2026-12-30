@@ -135,6 +135,21 @@ def test_monthly_report_matches_the_rows(ledger, member):
         (2.0 * (1000 + i), 2.0 * (20000 + 100 * i)) for i in range(newest - 11, newest + 1)]
 
 
+def test_all_transactions_have_the_same_fields_and_types(ledger, member):
+    response = member.get("/transactions")
+    assert response.headers["content-type"] == "application/json"
+    got = {t["id"]: t for t in response.json()["transactions"]}
+    assert len(got) == len(ledger)
+    for i, r in enumerate(ledger):
+        assert got[r["id"]] == {
+            "id": r["id"], "card_issuer": "discover", "card_family": "discover", "date": r["date"].isoformat(),
+            "month": r["date"].month, "day": r["date"].day, "year": r["date"].year, "amount": float(r["amount"]),
+            "vendor": r["vendor"], "category": r["category"], "line_id": i, "category_rule_id": None,
+        }
+    dates = [t["date"] for t in response.json()["transactions"]]
+    assert dates == sorted(dates, reverse=True)
+
+
 def test_investments_lookup_matches_the_query(conn):
     with conn.cursor() as cur:
         cur.execute("INSERT INTO investment_history (start_year, start_month, amount) VALUES"
