@@ -6,6 +6,8 @@ from __future__ import annotations
 
 import calendar
 import random
+import subprocess
+import sys
 import time
 import uuid
 from collections import defaultdict
@@ -220,3 +222,9 @@ def test_a_database_restart_does_not_fail_the_next_requests(member, conn):
         assert cur.fetchone()[0] >= 4
     time.sleep(0.2)
     assert [member.get("/budget").status_code for _ in range(5)] == [200] * 5
+
+
+def test_pandas_is_loaded_only_for_a_statement():
+    """It is a third of the API's idle memory."""
+    code = "import sys, main; sys.exit('pandas' in sys.modules)"
+    assert subprocess.run([sys.executable, "-c", code], capture_output=True).returncode == 0
