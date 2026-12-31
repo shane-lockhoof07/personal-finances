@@ -206,7 +206,7 @@ def get_specific_month_spending(month: int, year: str, conn=Depends(get_db_conne
         for key in output:
             output[key][0] = round(output[key][0], 0)
 
-        # Get income value, defaults to 7513 if not found
+        # Get income value, defaults to 5000 if not found
         cur.execute(
             """
             SELECT amount FROM income
@@ -216,7 +216,7 @@ def get_specific_month_spending(month: int, year: str, conn=Depends(get_db_conne
         )
 
         income_row = cur.fetchone()
-        net = float(income_row["amount"]) if income_row else 7513
+        net = float(income_row["amount"]) if income_row else 5000
 
         for category in output:
             net -= output[category][0]

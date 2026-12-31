@@ -13,8 +13,13 @@ account, so a daily sync is one request per connection (more only for a
 first import reaching back further than MAX_RANGE_DAYS). Every request is
 counted against DAILY_REQUEST_LIMIT first, previews and refreshes included.
 
-Each run re-reads LOOKBACK_DAYS before the previous sync, because a
-transaction can post days after it happened (dated by when it happened).
+Each run re-reads LOOKBACK_DAYS before the account's last good sync, because
+a transaction can post days after it happened (dated by when it happened).
+A sync is good for an account when the server returned it with no error for it
+or its bank login: `last_synced_at` stays put while a login is broken, so the
+first sync after the repair covers the whole outage. How far back a bank's
+history goes varies; days it no longer returns are recorded as a gap in
+`last_sync_result` (see missing_days).
 Rows are de-duplicated on `transactions.external_id`, and an id a bank
 re-issued is recognized by date, amount and vendor (see _reissued_match).
 They get a line_id
@@ -41,6 +46,14 @@ from simplefin.client import MAX_RANGE_DAYS, SimpleFinClient, SimpleFinError
 log = logging.getLogger("finances.simplefin")
 
 LOOKBACK_DAYS = 10
+# The furthest back a sync reaches after an outage: 9 requests at most, which
+# fits in one day's allowance.
+MAX_CATCH_UP_DAYS = 365
+# Banks differ in how much history they hand over, and the server does not say.
+# Past this many days, an outage counts as covered only if the answer shows it.
+USUAL_HISTORY_DAYS = 90
+# How long a gap stays on the page.
+GAP_SHOWN_DAYS = 90
 DAILY_REQUEST_LIMIT = 20
 # Distinct from the migrations lock: one sync at a time (scheduled or manual).
 LOCK_ID = 0x73696D706C6566  # "simplef"
@@ -236,14 +249,86 @@ def import_rows(cur, rows: list[dict], *, account_id: str | None = None, fetched
     return result
 
 
+def last_good_day(account: dict) -> date | None:
+    synced = account.get("last_synced_at")
+    return synced.astimezone(ZoneInfo(config.settings.timezone)).date() if synced else None
+
+
+def gaps_checked(account: dict) -> bool:
+    """Whether `last_synced_at` can be relied on. Versions before this key was
+    written moved it on while a bank login was broken, so an account without
+    the key is read again from further back, once."""
+    return bool((account.get("last_sync_result") or {}).get("gaps_checked"))
+
+
 def window_start(account: dict, on: date | None = None) -> date:
     """The first date to request: import_from, or LOOKBACK_DAYS before the
-    previous sync, whichever is later (never after today)."""
+    last good sync, whichever is later (never after today). After an outage,
+    at most MAX_CATCH_UP_DAYS back."""
+    on = on or today()
     start = account["import_from"]
-    if account.get("last_synced_at"):
-        synced = account["last_synced_at"].astimezone(ZoneInfo(config.settings.timezone)).date()
-        start = max(start, synced - timedelta(days=LOOKBACK_DAYS))
-    return min(start, on or today())
+    good = last_good_day(account)
+    if good:
+        oldest = on - timedelta(days=MAX_CATCH_UP_DAYS)
+        since = max(oldest, good - timedelta(days=LOOKBACK_DAYS)) if gaps_checked(account) else oldest
+        start = max(start, since)
+    return min(start, on)
+
+
+def account_problem(account: dict, body: dict) -> str | None:
+    """Why this answer is not good data for the account: the code of an error
+    about it or its bank login, "not_returned" when it is absent, or None.
+    General errors (gen.*, such as a rate warning) do not concern one account,
+    except gen.auth."""
+    returned = next((a for a in body["accounts"]
+                     if isinstance(a, dict) and str(a.get("id")) == account["id"]), None)
+    conn_ids = {account.get("conn_id"), (returned or {}).get("conn_id")} - {None}
+    for e in body.get("errlist") or []:
+        if not isinstance(e, dict):
+            continue
+        code = str(e.get("code") or "")
+        if e.get("account_id") is not None:
+            applies = str(e["account_id"]) == account["id"]
+        elif e.get("conn_id") is not None:
+            # An account whose login is unknown may be behind this one.
+            applies = not conn_ids or e["conn_id"] in conn_ids
+        else:
+            applies = code.startswith(("con.", "act.", "gen.auth"))
+        if applies:
+            return code or "error"
+    return None if returned else "not_returned"
+
+
+def missing_days(cur, account: dict, start: date, found: list[dict]) -> dict | None:
+    """After an outage, the days the bank no longer returned, as {"from",
+    "to"} (ISO dates), or None when the answer reaches back to the last good
+    sync. Without a transaction that old to show it, the outage counts as
+    covered unless the ledger has one the answer lacks, or it is longer than
+    USUAL_HISTORY_DAYS."""
+    good = last_good_day(account)
+    if good is None or not gaps_checked(account):
+        return None
+    outage = (today() - good).days
+    if outage <= LOOKBACK_DAYS:
+        return None
+    oldest = min((d for d in map(txn_date, found) if d), default=None)
+    if oldest and oldest <= good:
+        return None
+    if outage <= USUAL_HISTORY_DAYS:
+        prefix = account_prefix(account["id"])
+        cur.execute(
+            "SELECT EXISTS (SELECT 1 FROM transactions WHERE left(external_id, %s) = %s AND date BETWEEN %s AND %s)",
+            (len(prefix), prefix, start, good),
+        )
+        if not cur.fetchone()[0]:
+            return None
+    return {"from": good.isoformat(), "to": (oldest or today()).isoformat()}
+
+
+def known_gaps(account: dict) -> list[dict]:
+    """Gaps found by earlier syncs that are still shown."""
+    since = (today() - timedelta(days=GAP_SHOWN_DAYS)).isoformat()
+    return [g for g in (account.get("last_sync_result") or {}).get("gaps") or [] if g["found_on"] >= since]
 
 
 def chunks(start: date, end: date) -> list[tuple[date, date]]:
@@ -279,13 +364,17 @@ def take_request(conn, connection_id: int) -> None:
         raise OverDailyLimit(f"{DAILY_REQUEST_LIMIT} requests to SimpleFIN today already")
 
 
-def record_response(cur, connection_id: int, body: dict) -> None:
-    """Store the errlist and refresh the accounts' names and balances (new
-    accounts are added, not imported)."""
-    errlist = [
+def clean_errlist(body: dict) -> list[dict]:
+    return [
         {k: e.get(k) for k in ("code", "msg", "conn_id", "account_id") if e.get(k) is not None}
         for e in (body.get("errlist") or []) if isinstance(e, dict)
     ]
+
+
+def record_response(cur, connection_id: int, body: dict) -> None:
+    """Store the errlist and refresh the accounts' names and balances (new
+    accounts are added, not imported)."""
+    errlist = clean_errlist(body)
     cur.execute(
         "UPDATE simplefin_connections SET last_errors = %s, status = 'active', updated_at = now() WHERE id = %s",
         (Json(errlist), connection_id),
@@ -356,17 +445,26 @@ def sync_connection(conn, row: dict, summary: dict, client_factory=SimpleFinClie
         log.error("simplefin: cannot use connection %s: %s", row["id"], type(exc).__name__)
         return
 
-    start = min(window_start(a) for a in accounts)
+    starts = {a["id"]: window_start(a) for a in accounts}
     end = today() + timedelta(days=1)
     txns: dict[str, list] = {a["id"]: [] for a in accounts}
     complete = True
-    # The earliest day the server answered for: an id missing from there on
-    # is one the server no longer returns (see _reissued_match).
-    covered_from: date | None = None
+    # Accounts the server had no good data for, and why.
+    problems: dict[str, str] = {}
+    errlist: list[dict] = []
+    # Per account, the earliest day the server answered for: an id missing
+    # from there on is one the server no longer returns (see _reissued_match).
+    covered_from: dict[str, date] = {}
     with client:
-        for lo, hi in chunks(start, end):
+        for lo, hi in chunks(min(starts.values()), end):
+            # Older days only for the accounts that need them. A broken login
+            # is found in the newest piece and costs no further requests.
+            wanted = [a for a in accounts if a["id"] not in problems and starts[a["id"]] < hi]
+            if not wanted:
+                continue
+            lo = max(lo, min(starts[a["id"]] for a in wanted))
             try:
-                body = fetch(conn, client, row["id"], start=lo, end=hi, account_ids=list(txns))
+                body = fetch(conn, client, row["id"], start=lo, end=hi, account_ids=[a["id"] for a in wanted])
             except OverDailyLimit:
                 summary["errors"].append({"connection": row["id"], "error": "daily_limit"})
                 complete = False
@@ -375,13 +473,24 @@ def sync_connection(conn, row: dict, summary: dict, client_factory=SimpleFinClie
                 summary["errors"].append({"connection": row["id"], "error": exc.code})
                 log.warning("simplefin: connection %s: %s", row["id"], exc.code)
                 return
-            covered_from = lo
+            for a in wanted:
+                covered_from[a["id"]] = lo
+                problem = account_problem(a, body)
+                if problem:
+                    problems[a["id"]] = problem
             for a in body["accounts"]:
                 if isinstance(a, dict) and str(a.get("id")) in txns:
                     txns[str(a["id"])].extend(a.get("transactions") or [])
-            for e in body.get("errlist") or []:
-                if isinstance(e, dict):
+            for e in clean_errlist(body):
+                if e not in errlist:
+                    errlist.append(e)
                     summary["warnings"].append({"connection": row["id"], **{k: e.get(k) for k in ("code", "msg")}})
+    if errlist:
+        # Each answer replaced the stored list; a later one may not have
+        # covered the account an earlier one complained about.
+        with conn.cursor() as cur:
+            cur.execute("UPDATE simplefin_connections SET last_errors = %s WHERE id = %s", (Json(errlist), row["id"]))
+        conn.commit()
 
     for acct in accounts:
         found = txns[acct["id"]]
@@ -390,7 +499,7 @@ def sync_connection(conn, row: dict, summary: dict, client_factory=SimpleFinClie
         try:
             with conn.cursor() as cur:
                 counts = import_rows(cur, rows, account_id=acct["id"], fetched=fetched_ids,
-                                     covered_from=covered_from)
+                                     covered_from=covered_from.get(acct["id"]))
                 inserted = counts["inserted"]
                 result = {
                     "fetched": len(found), "posted": len(rows), "inserted": inserted,
@@ -398,8 +507,24 @@ def sync_connection(conn, row: dict, summary: dict, client_factory=SimpleFinClie
                     "pending_skipped": sum(1 for t in found if not is_posted(t)),
                     "complete": complete,
                 }
-                # An incomplete first import must start over from import_from.
-                synced_at = datetime.now(timezone.utc) if complete else acct["last_synced_at"]
+                # Without good data for the whole window, the next sync must
+                # start from the same day again.
+                problem = problems.get(acct["id"])
+                good = complete and not problem
+                synced_at = datetime.now(timezone.utc) if good else acct["last_synced_at"]
+                result["gaps_checked"] = good or gaps_checked(acct)
+                if problem:
+                    result["problem"] = problem
+                    log.warning("simplefin: no good data for an account of connection %s (%s); "
+                                "its last good sync stays %s", row["id"], problem, last_good_day(acct))
+                gaps = known_gaps(acct)
+                gap = missing_days(cur, acct, starts[acct["id"]], found) if good else None
+                if gap:
+                    gaps.append({**gap, "found_on": today().isoformat()})
+                    log.warning("simplefin: an account of connection %s has a gap: the bank no longer returns "
+                                "%s to %s", row["id"], gap["from"], gap["to"])
+                if gaps:
+                    result["gaps"] = gaps
                 cur.execute(
                     "UPDATE simplefin_accounts SET last_synced_at = %s, last_sync_result = %s "
                     "WHERE connection_id = %s AND id = %s",
