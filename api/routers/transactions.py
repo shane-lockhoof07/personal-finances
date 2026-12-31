@@ -10,14 +10,13 @@ import uuid
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import JSONResponse
 from psycopg2.extras import RealDictCursor
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
 import config
 from ai import suggestions
-from scripts import card_detector
-from scripts import transaction_parser_v2 as transaction_parser
 from scripts.db import get_db_connection
 from security import audit
 from security.deps import MEMBER, VIEWER, current_user
@@ -34,6 +33,16 @@ VALID_CARD_TYPES = {
     "citi_custom", "citi_double", "wells_fargo", "bilt",
 }
 COLUMNS = "id, card_issuer, card_family, date, month, day, year, amount, vendor, category, line_id, category_rule_id"
+
+
+def _statement_parser():
+    """(card_detector, transaction_parser), imported on first use: they bring
+    in pandas, about 50 MB that an API nobody uploads to need not hold. The
+    first import takes a second or so, so keep it off the event loop."""
+    from scripts import card_detector
+    from scripts import transaction_parser_v2 as transaction_parser
+
+    return card_detector, transaction_parser
 
 
 class CategoryUpdate(BaseModel):
@@ -65,9 +74,22 @@ def get_uncategorized_transactions(conn=Depends(get_db_connection)):
 
 @router.get("/transactions", dependencies=[VIEWER])
 def get_all_transactions(conn=Depends(get_db_connection)):
-    with conn.cursor(cursor_factory=RealDictCursor) as cur:
-        cur.execute(f"SELECT {COLUMNS} FROM transactions ORDER BY date DESC")
-        return {"transactions": cur.fetchall()}
+    """The whole ledger, newest first.
+
+    Returned as a finished response with plain JSON types from SQL: FastAPI's
+    encoder walks every value of every row in Python, on the event loop, and
+    holds up every other request while it does.
+    """
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT id, card_issuer, card_family, to_char(date, 'YYYY-MM-DD') AS date, month, day, year,
+                   amount::float8 AS amount, vendor, category, line_id, category_rule_id
+            FROM transactions ORDER BY transactions.date DESC
+            """
+        )
+        names = [c.name for c in cur.description]
+        return JSONResponse({"transactions": [dict(zip(names, row)) for row in cur]})
 
 
 @router.post("/transactions", dependencies=[MEMBER])
@@ -165,6 +187,7 @@ async def upload_transactions(
     if b"\x00" in contents[:4096]:
         raise HTTPException(status_code=422, detail="That does not look like a CSV file.")
 
+    card_detector, transaction_parser = await run_in_threadpool(_statement_parser)
     card_type = card if card in VALID_CARD_TYPES else None
     if card_type is None:
         card_type = card_detector.detect_card_family(contents)
@@ -231,6 +254,7 @@ async def upload_transactions(
 @router.post("/transactions/scan", dependencies=[MEMBER])
 def scan_imports(request: Request, user: dict = Depends(current_user), conn=Depends(get_db_connection)):
     """Parse any new or changed statement in the imports folder."""
+    _, transaction_parser = _statement_parser()
     pre_count, pre_mis = _counts(conn)
     totals = transaction_parser.parse_transactions() or {}
     post_count, post_mis = _counts(conn)

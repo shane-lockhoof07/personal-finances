@@ -29,6 +29,21 @@ export default defineConfig({
     Components(),
   ],
   define: { 'process.env': {} },
+  build: {
+    // Each page is its own chunk of code, but all the styles load at once, with
+    // App.vue's last, as before the split. Its phone rules must come after
+    // Vuetify's: a component's styles arriving later, with the first page that
+    // uses it, would override them.
+    cssCodeSplit: false,
+    rollupOptions: {
+      output: {
+        manualChunks: (id) => {
+          const isStyle = /\.(css|sass|scss)$|[?&]type=style/.test(id)
+          return isStyle && !/\/src\/App\.vue/.test(id) ? 'styles' : undefined
+        },
+      },
+    },
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url))

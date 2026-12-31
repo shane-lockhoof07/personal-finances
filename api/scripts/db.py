@@ -8,6 +8,7 @@ not commit, so a failed request never leaves a transaction open.
 from __future__ import annotations
 
 import logging
+import select
 import threading
 import time
 from contextlib import contextmanager
@@ -47,7 +48,11 @@ def _pool_get() -> ThreadedConnectionPool:
     if _pool is None:
         with _pool_lock:
             if _pool is None:
-                _pool = ThreadedConnectionPool(1, 10, dsn=config.settings.database_url)
+                # The first number is also how many stay open between
+                # requests: psycopg2 closes any others as they come back. A
+                # page asks for several things at once, and with one kept, each
+                # of the rest waited for a new connection.
+                _pool = ThreadedConnectionPool(4, 10, dsn=config.settings.database_url)
     return _pool
 
 
@@ -77,10 +82,20 @@ def connect(retries: int = 0, url: str | None = None):
             time.sleep(2)
 
 
+def _checkout(pool: ThreadedConnectionPool):
+    """A connection the server has not closed. After a database restart every
+    kept one is dead; an idle connection has something to read only then."""
+    while True:
+        conn = pool.getconn()
+        if not select.select([conn], [], [], 0)[0]:
+            return conn
+        pool.putconn(conn, close=True)
+
+
 @contextmanager
 def pooled():
     pool = _pool_get()
-    conn = pool.getconn()
+    conn = _checkout(pool)
     broken = False
     try:
         yield conn

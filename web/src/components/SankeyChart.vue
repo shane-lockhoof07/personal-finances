@@ -5,7 +5,7 @@
 </template>
 
 <script>
-import * as echarts from 'echarts';
+import * as echarts from '@/plugins/echarts';
 import { shortMoney } from '@/composables/chartFormat';
 
 // The card surface and the text inks of the dark theme.

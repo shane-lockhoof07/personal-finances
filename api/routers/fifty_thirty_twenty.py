@@ -2,7 +2,7 @@ from datetime import datetime
 
 from fastapi import APIRouter, Depends
 from psycopg2.extras import RealDictCursor
-from routers.investments import get_investments_for_month
+from routers.investments import monthly_investments
 from scripts.db import IGNORED_CATEGORY_SUBQUERY, get_db_connection
 
 from security.deps import VIEWER
@@ -10,13 +10,13 @@ from security.deps import VIEWER
 router = APIRouter()
 
 
-def _ytd_investments(cur, year: int) -> float:
+def _ytd_investments(investments_for, year: int) -> float:
     """Sum the planned monthly investment amounts for a year, through the current
     month if it's the current year (else all 12). Mirrors the per-month values
-    the related-to-income chart uses (get_investments_for_month)."""
+    the related-to-income chart uses (investments.monthly_investments)."""
     now = datetime.now()
     last_month = now.month if year == now.year else 12
-    return float(sum(get_investments_for_month(cur, year, m) for m in range(1, last_month + 1)))
+    return float(sum(investments_for(year, m) for m in range(1, last_month + 1)))
 
 
 @router.get("/spending/yeartodate/fiftythirtytwenty", dependencies=[VIEWER])
@@ -108,12 +108,13 @@ def get_fifty_thirty_twenty(conn=Depends(get_db_connection)):
                 for name, amt in sorted(cat_map.items(), key=lambda kv: kv[1], reverse=True)
             ]
 
+        investments_for = monthly_investments(cur)
         for year, data in output.items():
             total_spending = data["needs"] + data["wants"]
             savings_total = data["income"] - total_spending  # the slice value
             # Split the savings slice into planned investments (YTD, same values
             # as the related-to-income chart) and the leftover true savings.
-            investments = _ytd_investments(cur, int(year))
+            investments = _ytd_investments(investments_for, int(year))
             data["savings"] = round(savings_total, 2)
             data["needs"] = round(data["needs"], 2)
             data["wants"] = round(data["wants"], 2)

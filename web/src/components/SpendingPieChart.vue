@@ -5,7 +5,7 @@
 </template>
 
 <script>
-import * as echarts from "echarts";
+import * as echarts from "@/plugins/echarts";
 import { fullMoney, shortMoney } from "@/composables/chartFormat";
 
 export default {

@@ -10,21 +10,23 @@
  * than passed in, because several components create their chart only after
  * their data arrives.
  */
-import * as echarts from 'echarts/core'
-import { Chart } from 'chart.js'
 
 const reducedMotion = () =>
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-function replay (el) {
+// The chart libraries are loaded when something is replayed, by which time the
+// chart itself has loaded them: every page would pay for them otherwise.
+async function replay (el) {
   if (reducedMotion()) return
 
   // ECharts marks the element it draws in; vue-echarts draws in a child.
   const host = el.hasAttribute('_echarts_instance_')
     ? el
     : el.querySelector('[_echarts_instance_]')
-  const ec = host && echarts.getInstanceByDom(host)
-  if (ec && !ec.isDisposed()) {
+  if (host) {
+    const { getInstanceByDom } = await import('echarts/core')
+    const ec = getInstanceByDom(host)
+    if (!ec || ec.isDisposed()) return
     // ECharts has no "play again": clearing and setting the same option
     // draws it from scratch, with its entry animation.
     const option = ec.getOption()
@@ -34,7 +36,9 @@ function replay (el) {
   }
 
   const canvas = el.tagName === 'CANVAS' ? el : el.querySelector('canvas')
-  const cj = canvas && Chart.getChart(canvas)
+  if (!canvas) return
+  const { Chart } = await import('chart.js')
+  const cj = Chart.getChart(canvas)
   if (cj) {
     cj.reset()
     cj.update()

@@ -124,8 +124,12 @@ def suggest_from_history(conn) -> int:
         if not pending:
             return 0
         cur.execute(
-            "SELECT vendor, category FROM transactions WHERE category IS NOT NULL AND category <> '' "
-            "ORDER BY date ASC, id ASC"
+            # Only each vendor text's latest row can decide anything below, so
+            # the rest of the ledger stays in the database.
+            "SELECT vendor, category FROM ("
+            "  SELECT DISTINCT ON (vendor) vendor, category, date, id FROM transactions"
+            "  WHERE category IS NOT NULL AND category <> '' ORDER BY vendor, date DESC, id DESC"
+            ") latest ORDER BY date ASC, id ASC"
         )
         latest: dict[str, str] = {}
         exact: dict[str, str] = {}

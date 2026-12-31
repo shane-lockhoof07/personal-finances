@@ -1,55 +1,48 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import SpendingInfoView from "@/pages/SpendingInfoView.vue"
-import CatTransactions from '@/pages/CatTransactions.vue'
-import BigMoneyTransfers from '@/pages/BigMoneyTransfers.vue'
-import NetWorth from '@/pages/NetWorth.vue'
-import Budget from '@/pages/Budget.vue'
-import Reports from '@/pages/Reports.vue'
-import Settings from '@/pages/Settings.vue'
-import Login from '@/pages/Login.vue'
 import { ensureChecked, isLoggedIn } from '@/composables/useAuth'
 
+// Each page is its own chunk, so a visit loads one page's code and not all of it.
 const routes =[
     {
         path: "/login",
         name: "login",
-        component: Login,
+        component: () => import('@/pages/Login.vue'),
         meta: { public: true }
     },
     {
         path: "/",
         name: "spendingInfoView",
-        component: SpendingInfoView
+        component: () => import('@/pages/SpendingInfoView.vue')
     },
     {
         path: "/catTransactions",
         name: "catTransactions",
-        component: CatTransactions
+        component: () => import('@/pages/CatTransactions.vue')
     },
     {
         path: "/bigMoneyTransfers",
         name: "bigMoneyTransfers",
-        component: BigMoneyTransfers
+        component: () => import('@/pages/BigMoneyTransfers.vue')
     },
     {
         path: "/netWorth",
         name: "netWorth",
-        component: NetWorth
+        component: () => import('@/pages/NetWorth.vue')
     },
     {
         path: "/budget",
         name: "budget",
-        component: Budget
+        component: () => import('@/pages/Budget.vue')
     },
     {
         path: "/reports",
         name: "reports",
-        component: Reports
+        component: () => import('@/pages/Reports.vue')
     },
     {
         path: "/settings",
         name: "settings",
-        component: Settings
+        component: () => import('@/pages/Settings.vue')
     },
 ]
 

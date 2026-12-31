@@ -329,19 +329,29 @@ def get_monthly_report(month: str, year: str, conn=Depends(get_db_connection)):
         """)
         all_categories = [row["category"] for row in cur.fetchall()]
 
+        cur.execute(
+            """
+            SELECT category, vendor, amount, date
+            FROM (
+                SELECT category, vendor, amount, date,
+                       row_number() OVER (
+                           PARTITION BY category ORDER BY ABS(amount) DESC, date DESC, id
+                       ) AS place
+                FROM transactions
+                WHERE month = %s AND year = %s
+            ) ranked
+            WHERE place <= 5
+            ORDER BY category, place
+        """,
+            (month_num, year_str),
+        )
+        largest = {}
+        for row in cur.fetchall():
+            largest.setdefault(row["category"], []).append(row)
+
         top_transactions = {}
         for category_name in all_categories:
-            cur.execute(
-                """
-                SELECT vendor, amount, date
-                FROM transactions
-                WHERE month = %s AND year = %s AND category = %s
-                ORDER BY ABS(amount) DESC
-                LIMIT 5
-            """,
-                (month_num, year_str, category_name),
-            )
-            transactions = cur.fetchall()
+            transactions = largest.get(category_name)
             if transactions:
                 top_transactions[category_name] = [
                     {
@@ -418,17 +428,19 @@ def get_monthly_report(month: str, year: str, conn=Depends(get_db_connection)):
             current_date = current_date + relativedelta(months=1)
 
         # Get net worth data for these months
+        cur.execute(
+            """
+            SELECT year, month, SUM(savings) AS savings, SUM(investments) AS investments
+            FROM net_worth
+            WHERE year = ANY(%s)
+            GROUP BY year, month
+        """,
+            (sorted({m["year"] for m in months_to_query}),),
+        )
+        net_worth_by_month = {(row["year"], row["month"]): row for row in cur.fetchall()}
         net_worth_data = []
         for month_info in months_to_query:
-            cur.execute(
-                """
-                SELECT SUM(savings) AS savings, SUM(investments) AS investments
-                FROM net_worth
-                WHERE year = %s AND month = %s
-            """,
-                (month_info["year"], month_info["month"]),
-            )
-            nw_row = cur.fetchone()
+            nw_row = net_worth_by_month.get((month_info["year"], month_info["month"]))
 
             if nw_row and nw_row["savings"] is not None:
                 net_worth_data.append({
