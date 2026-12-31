@@ -29,6 +29,7 @@ ACCESS_URL = f"https://{USER}:{PASSWORD}@{HOST}/simplefin"
 CLAIM_URL = f"https://{HOST}/simplefin/claim/TOKEN1"
 SETUP_TOKEN = base64.b64encode(CLAIM_URL.encode()).decode()
 CARD, CHECKING = "ACT-card-1", "ACT-chk-1"
+CONN = {CARD: "CON-amex", CHECKING: "CON-other"}  # two bank logins
 
 
 def ago(days: int) -> date:
@@ -54,6 +55,8 @@ class FakeSimpleFin:
         self.claims = 0
         self.status = 200
         self.errlist: list = []
+        self.down: set = set()  # accounts whose bank login is broken
+        self.history_days = None  # how far back the bank's history goes
         self.requests: list[httpx.Request] = []
         self.transactions = {
             CARD: [
@@ -87,21 +90,28 @@ class FakeSimpleFin:
         start = int(q.get("start-date", 0))
         end = int(q.get("end-date", 10**12))
         wanted = q.get_list("account")
+        if self.history_days is not None:
+            start = max(start, epoch(ago(self.history_days), 0))
+        errlist = list(self.errlist)
         accounts = []
         for aid, name in ((CARD, "Blue Cash"), (CHECKING, "Checking")):
             if wanted and aid not in wanted:
                 continue
-            a = {"id": aid, "name": name, "conn_id": "CON-amex", "currency": "USD", "balance": "-512.25",
+            a = {"id": aid, "name": name, "conn_id": CONN[aid], "currency": "USD", "balance": "-512.25",
                  "available-balance": "1000.00", "balance-date": epoch(sf_sync.today())}
             if q.get("balances-only") != "1":
                 # Like the real server: filtered by when it posted, pending always in range.
                 a["transactions"] = [t for t in self.transactions[aid]
                                      if t["posted"] == 0 or start <= t["posted"] < end]
+            if aid in self.down:
+                a["transactions"] = []
+                errlist.append({"code": "con.auth", "msg": "Authentication required", "conn_id": CONN[aid]})
             accounts.append(a)
         return httpx.Response(200, json={
-            "errlist": self.errlist,
-            "connections": [{"conn_id": "CON-amex", "name": "Amex - me", "org_id": "amex", "org_name": "American Express",
-                             "org_url": "https://americanexpress.com", "sfin_url": f"https://{HOST}/simplefin"}],
+            "errlist": errlist,
+            "connections": [{"conn_id": c, "name": "Amex - me", "org_id": "amex", "org_name": "American Express",
+                             "org_url": "https://americanexpress.com", "sfin_url": f"https://{HOST}/simplefin"}
+                            for c in CONN.values()],
             "accounts": accounts,
         })
 
@@ -401,7 +411,7 @@ def test_delete_keeps_imported_transactions(admin, conn, fake):
 def test_windows_and_chunks():
     acct = {"import_from": date(2026, 1, 1), "last_synced_at": None}
     assert sf_sync.window_start(acct, on=date(2026, 12, 8)) == date(2026, 1, 1)
-    acct["last_synced_at"] = datetime(2026, 12, 7, 12, tzinfo=timezone.utc)
+    acct.update(last_synced_at=datetime(2026, 12, 7, 12, tzinfo=timezone.utc), last_sync_result={"gaps_checked": True})
     assert sf_sync.window_start(acct, on=date(2026, 12, 8)) == date(2026, 11, 27)
     parts = sf_sync.chunks(date(2026, 9, 1), date(2026, 12, 9))
     assert parts[0][1] == date(2026, 12, 9) and parts[-1][0] == date(2026, 9, 1)
@@ -493,3 +503,176 @@ def test_an_earlier_first_date_fetches_the_days_it_adds(admin, conn, fake):
     enable(admin, import_from=ago(20).isoformat())
     assert settings(admin)["connections"][0]["accounts"][0]["last_synced_at"] is None
     assert admin.post("/admin/simplefin/sync").json()["inserted"] == 3
+
+
+# --- a bank login that is broken for a while ---
+
+
+@pytest.fixture()
+def clock(monkeypatch):
+    """Runs the sync as if it were `days` ago."""
+    real = sf_sync.today()
+
+    def at(days: int):
+        day = real - timedelta(days=days)
+
+        class Clock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return datetime.combine(day, time(12), tzinfo=timezone.utc).astimezone(tz)
+
+        monkeypatch.setattr(sf_sync, "datetime", Clock)
+
+    yield at
+
+
+def two_cards(admin, days=200):
+    link(admin)
+    for account, card in ((CARD, "amex_blue"), (CHECKING, "Discover")):
+        assert enable(admin, account_id=account, card_issuer=card,
+                      import_from=(real_today() - timedelta(days=days)).isoformat()).status_code == 200
+
+
+def real_today() -> date:
+    return datetime.now(timezone.utc).astimezone(sf_sync.ZoneInfo(config.settings.timezone)).date()
+
+
+def purchase(tid, days_ago):
+    """Like txn(), but counted from the real today, whatever the clock says."""
+    d = real_today() - timedelta(days=days_ago)
+    return {"id": tid, "posted": epoch(d), "transacted_at": epoch(d), "amount": "-10.00", "memo": f"SHOP {tid}"}
+
+
+def run(admin, fake, clock, days_ago):
+    """A sync `days_ago` days ago, when later purchases did not exist yet."""
+    clock(days_ago)
+    everything = {k: list(v) for k, v in fake.transactions.items()}
+    cutoff = epoch(real_today() - timedelta(days=days_ago), 23)
+    fake.transactions = {k: [t for t in v if t["posted"] <= cutoff] for k, v in everything.items()}
+    try:
+        r = admin.post("/admin/simplefin/sync").json()
+    finally:
+        fake.transactions = everything
+    assert r["errors"] == []
+    return r
+
+
+def ids(conn, account=CARD):
+    prefix = f"simplefin:{account}:"
+    return [row[6][len(prefix):] for row in ledger(conn) if row[6].startswith(prefix)]
+
+
+def account_row(admin, account=CARD):
+    return next(a for a in settings(admin)["connections"][0]["accounts"] if a["id"] == account)
+
+
+def test_a_repaired_login_gets_the_whole_outage(admin, conn, fake, clock):
+    """One of two bank logins is broken from 30 days ago until yesterday."""
+    fake.transactions = {
+        CARD: [purchase(t, d) for t, d in (("A35", 35), ("A25", 25), ("A15", 15), ("A3", 3))],
+        CHECKING: [purchase(t, d) for t, d in (("B35", 35), ("B25", 25), ("B15", 15), ("B3", 3))],
+    }
+    two_cards(admin, days=40)
+    run(admin, fake, clock, 31)
+    assert ids(conn) == ["A35"]
+    with conn.cursor() as cur:  # a category set by a person
+        cur.execute("UPDATE transactions SET category = 'Hobby' WHERE external_id = %s", (f"simplefin:{CARD}:A35",))
+    good = account_row(admin)["last_synced_at"]
+
+    fake.down = {CARD}
+    before = len(fake.account_requests())
+    for day in range(30, 0, -1):
+        run(admin, fake, clock, day)
+    assert len(fake.account_requests()) == before + 30  # still one request a day
+    assert ids(conn) == ["A35"] and ids(conn, CHECKING) == ["B35", "B25", "B15", "B3"]
+    row = account_row(admin)
+    assert row["last_synced_at"] == good and row["last_sync_result"]["problem"] == "con.auth"
+    assert account_row(admin, CHECKING)["last_synced_at"] > good
+    assert "problem" not in account_row(admin, CHECKING)["last_sync_result"]
+
+    fake.down = set()
+    assert run(admin, fake, clock, 0)["inserted"] == 3
+    assert ids(conn) == ["A35", "A25", "A15", "A3"] and len(ids(conn, CHECKING)) == 4
+    row = account_row(admin)
+    assert "problem" not in row["last_sync_result"] and "gaps" not in row["last_sync_result"]
+    with conn.cursor() as cur:
+        cur.execute("SELECT category FROM transactions WHERE external_id = %s", (f"simplefin:{CARD}:A35",))
+        assert cur.fetchone()[0] == "Hobby"
+    # Again: nothing twice.
+    assert run(admin, fake, clock, 0)["inserted"] == 0
+
+
+def test_an_outage_past_the_banks_history_is_reported(admin, conn, fake, clock):
+    fake.transactions = {
+        CARD: [purchase(t, d) for t, d in (("A155", 155), ("A120", 120), ("A70", 70), ("A3", 3))],
+        CHECKING: [purchase("B3", 3)],
+    }
+    two_cards(admin)
+    run(admin, fake, clock, 150)
+    fake.down = {CARD}
+    run(admin, fake, clock, 149)
+    fake.down, fake.history_days = set(), 90
+    before = len(fake.account_requests())
+    run(admin, fake, clock, 0)
+    assert len(fake.account_requests()) - before == 4  # 161 days in pieces of 45
+    assert ids(conn) == ["A155", "A70", "A3"]
+    day = lambda n: (real_today() - timedelta(days=n)).isoformat()  # noqa: E731
+    gap = [{"from": day(150), "to": day(70), "found_on": day(0)}]
+    assert account_row(admin)["last_sync_result"]["gaps"] == gap
+    # Still there after the next sync, which is back to one request.
+    run(admin, fake, clock, 0)
+    assert account_row(admin)["last_sync_result"]["gaps"] == gap
+    assert len(fake.account_requests()) - before == 5
+
+
+def test_a_bank_with_little_history_is_noticed(admin, conn, fake, clock):
+    """A 60-day outage, and a bank that keeps 30: the ledger has a purchase
+    from before the outage that the bank no longer returns."""
+    fake.transactions = {CARD: [purchase("A62", 62), purchase("A40", 40), purchase("A3", 3)], CHECKING: []}
+    two_cards(admin)
+    run(admin, fake, clock, 60)
+    fake.history_days = 30
+    run(admin, fake, clock, 0)
+    assert ids(conn) == ["A62", "A3"]
+    assert [g["from"] for g in account_row(admin)["last_sync_result"]["gaps"]] == [ago(60).isoformat()]
+
+
+def test_a_quiet_card_is_not_reported_as_a_gap(admin, conn, fake, clock):
+    fake.transactions = {CARD: [], CHECKING: []}
+    two_cards(admin)
+    run(admin, fake, clock, 60)
+    run(admin, fake, clock, 0)
+    assert "gaps" not in account_row(admin)["last_sync_result"]
+
+
+def test_a_gap_left_by_an_earlier_version_is_filled_once(admin, conn, fake, clock):
+    fake.transactions = {CARD: [purchase("A60", 60), purchase("A25", 25), purchase("A3", 3)], CHECKING: []}
+    two_cards(admin, days=70)
+    with conn.cursor() as cur:  # as that version left it: synced yesterday, no purchases
+        cur.execute("UPDATE simplefin_accounts SET last_synced_at = now() - interval '1 day', "
+                    "last_sync_result = '{\"inserted\": 0, \"pending_skipped\": 0, \"complete\": true}'")
+    # While the login is broken the need to look back is remembered.
+    fake.down = {CARD}
+    assert run(admin, fake, clock, 0)["inserted"] == 0
+    fake.down = set()
+    assert run(admin, fake, clock, 0)["inserted"] == 3
+    before = len(fake.account_requests())
+    assert run(admin, fake, clock, 0)["inserted"] == 0
+    assert len(fake.account_requests()) == before + 1
+
+
+def test_which_errors_hold_an_account_back():
+    acct = {"id": CARD, "conn_id": "CON-amex"}
+
+    def problem(*errors, accounts=({"id": CARD, "conn_id": "CON-amex"},)):
+        return sf_sync.account_problem(acct, {"accounts": list(accounts), "errlist": list(errors)})
+
+    assert problem() is None
+    assert problem(accounts=()) == "not_returned"
+    assert problem({"code": "con.auth", "conn_id": "CON-amex"}) == "con.auth"
+    assert problem({"code": "con.auth", "conn_id": "CON-other"}) is None
+    assert problem({"code": "act.missingdata", "account_id": CARD}) == "act.missingdata"
+    assert problem({"code": "act.failed", "account_id": CHECKING}) is None
+    assert problem({"code": "gen.", "msg": "Too many requests"}) is None
+    assert problem({"code": "gen.auth"}) == "gen.auth"
+    assert problem({"code": "con."}) == "con."  # about some login, not said which

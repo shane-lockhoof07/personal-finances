@@ -89,7 +89,14 @@ A daily job (05:20 local by default, `SIMPLEFIN_SYNC_HOUR`; an admin can move
 it and the app's time zone under Settings > Linked accounts > Schedule, which
 reschedules the jobs live; also "Sync now") makes one request per
 connection for all its enabled accounts, from the later of each first date and
-ten days before the previous sync, in pieces of at most 45 days. It imports
+ten days before that account's last good sync, in pieces of at most 45 days.
+An answer is good for an account when it holds the account and no error about
+it or its bank login. While a login is broken the account's position stays
+where it was, so the first sync after the repair fetches the whole outage (up
+to a year back). Banks keep different amounts of history: when the answer does
+not reach back to the last good sync, the page names the days that may be
+missing. An account last synced by a version without this check is read again
+from its first date (up to a year back) once. The sync imports
 only posted transactions, dated by when they happened, with the bank's own
 text (`memo`) as the vendor where the server passes it on, and de-duplicates
 on `transactions.external_id` (`simplefin:<account>:<id>`). SimpleFIN expects
