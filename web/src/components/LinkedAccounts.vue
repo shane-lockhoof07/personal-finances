@@ -152,6 +152,13 @@
                         id(s) matched</span>
                       <span v-if="!a.last_sync_result.complete"> (incomplete: daily limit)</span>
                     </div>
+                    <div v-if="a.last_sync_result.problem" class="text-warning">
+                      No complete answer from the bank {{ a.last_synced_at ? "since then" : "yet" }}. The missed days
+                      are fetched once it works again.
+                    </div>
+                    <div v-for="g in a.last_sync_result.gaps || []" :key="g.from" class="text-error">
+                      Transactions from {{ g.from }} to {{ g.to }} may be missing: the bank no longer returns them.
+                    </div>
                   </template>
                   <span v-else class="text-medium-emphasis">never</span>
                 </td>
